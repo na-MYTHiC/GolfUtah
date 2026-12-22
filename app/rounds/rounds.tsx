@@ -10,7 +10,7 @@ import { lastSearch } from "@/lib/trail";
 import { saveToCalendar } from "@/lib/calendar";
 import { mapsUrl } from "@/lib/booking";
 import { useMounted } from "@/lib/filters";
-import { Footer } from "@/app/components/footer";
+import { SettingsButton } from "@/app/components/settings-button";
 import { COLUMN, Screen } from "@/app/components/frame";
 import { Icon } from "@/app/components/icons";
 import { Sheet } from "@/app/components/sheet";
@@ -42,8 +42,9 @@ export function Rounds() {
   return (
     <Screen
       title={
-        <div className="flex h-12 items-center px-4">
+        <div className="flex h-12 items-center justify-between px-4">
           <h1 className="wide text-xl font-extrabold">My rounds</h1>
+          <SettingsButton />
         </div>
       }
     >
@@ -105,7 +106,6 @@ export function Rounds() {
             Kept on this device only. Courses don&apos;t tell GolfUtah what you booked or cancelled.
           </p>
         )}
-        <Footer />
       </div>
       {open && <RoundSheet key={open.id} round={open} today={now.date} onClose={() => setOpenId(null)} />}
     </Screen>

@@ -9,7 +9,7 @@ import { useLocation } from "@/lib/location";
 import { useUtahNow, withoutPast } from "@/lib/now";
 import { REGIONS, regionOf } from "@/lib/regions";
 import { groupTimes } from "@/lib/search";
-import { Footer } from "@/app/components/footer";
+import { SettingsButton } from "@/app/components/settings-button";
 import { COLUMN, Screen } from "@/app/components/frame";
 import { useStarred } from "@/app/components/hooks";
 import { Icon } from "@/app/components/icons";
@@ -69,8 +69,9 @@ export function CourseDirectory({ courses }: { courses: Entry[] }) {
   return (
     <Screen
       title={
-        <div className="flex h-12 items-center px-4">
+        <div className="flex h-12 items-center justify-between px-4">
           <h1 className="wide text-xl font-extrabold">Courses</h1>
+          <SettingsButton />
         </div>
       }
       pinned={
@@ -147,7 +148,6 @@ export function CourseDirectory({ courses }: { courses: Entry[] }) {
             </ul>
           </section>
         ))}
-        <Footer />
       </div>
     </Screen>
   );

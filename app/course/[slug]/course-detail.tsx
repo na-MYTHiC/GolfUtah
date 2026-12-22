@@ -19,7 +19,6 @@ import { describeWeather, weatherFor, windLevel, type DayWeather } from "@/lib/w
 import { DayRibbon, PARTS } from "@/app/components/day-ribbon";
 import { DayStrip } from "@/app/components/day-strip";
 import { FilterBar } from "@/app/components/filter-bar";
-import { Footer } from "@/app/components/footer";
 import { COLUMN, Screen, Waiting } from "@/app/components/frame";
 import { Freshness } from "@/app/components/freshness";
 import { useWeather } from "@/app/components/hooks";
@@ -293,7 +292,6 @@ export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSee
           {weather && <Hours weather={weather} date={date} />}
           <About slug={slug} name={name} city={city} info={info} bookingUrl={bookingUrl} />
         </div>
-        <Footer />
       </div>
 
       {picked && (

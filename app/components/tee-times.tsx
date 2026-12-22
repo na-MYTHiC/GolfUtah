@@ -14,7 +14,7 @@ import { noteSearch } from "@/lib/trail";
 import { DayRibbon } from "./day-ribbon";
 import { DayStrip } from "./day-strip";
 import { FilterBar } from "./filter-bar";
-import { Footer } from "./footer";
+import { SettingsButton } from "./settings-button";
 import { COLUMN, Screen, Waiting } from "./frame";
 import { Freshness } from "./freshness";
 import { useStarred, useWeather } from "./hooks";
@@ -86,9 +86,12 @@ export function TeeTimes() {
       title={
         <div className="flex h-12 items-center justify-between gap-3 px-4">
           <h1 className="wide text-xl font-extrabold">Golf<span className="text-link">Utah</span></h1>
-          <p className="text-sm text-on-night-2">
-            <Freshness at={file?.generatedAt} now={now} />
-          </p>
+          <div className="flex items-center gap-1">
+            <p className="text-sm text-on-night-2">
+              <Freshness at={file?.generatedAt} now={now} />
+            </p>
+            <SettingsButton />
+          </div>
         </div>
       }
       pinned={
@@ -176,7 +179,6 @@ export function TeeTimes() {
             <Rest found={here} filters={filters} query={query} set={set} />
           </>
         )}
-        <Footer />
       </div>
 
       {picked && (
