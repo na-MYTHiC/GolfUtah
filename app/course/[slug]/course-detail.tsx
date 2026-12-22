@@ -1,468 +1,381 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { loadDay, loadCourseInfo, type StaticCourse, type CourseInfo } from "@/lib/static-data";
-import { getProfile } from "@/lib/course-profiles";
-import { useFilters } from "@/app/components/filters";
-import { ActiveFilters, FilterButton } from "@/app/components/filter-sheet";
-import { TeeTimeRow, windClass, type Booking } from "@/app/components/tee-time-row";
-import { favoritesStore } from "@/lib/favorites";
-import { useSyncExternalStore } from "react";
-
-import { getDayWeather, describeWeather, weatherAt, type DayWeather } from "@/lib/weather";
-import { todayInUtah, formatDateLabel, formatTime, addDays } from "@/lib/format";
-import { useUtahNow, withoutPast } from "@/lib/now";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { DAYS_AHEAD, useFilters } from "@/lib/filters";
+import { useDays } from "@/lib/days";
+import { originFor, search, type TeeTime } from "@/lib/search";
+import { loadCourseInfo, type CourseInfo, type StaticSlot } from "@/lib/static-data";
 import { canCheckLive, fetchLiveSlots } from "@/lib/live";
+import { getProfile } from "@/lib/course-profiles";
+import { addDays, formatHour, formatLongDate, plural } from "@/lib/format";
+import { markSeen, slotKey } from "@/lib/seen";
+import { inTheDark, sunTimes } from "@/lib/sun";
+import { useLocation } from "@/lib/location";
+import { mapsUrl } from "@/lib/booking";
+import { previousScreen } from "@/lib/trail";
+import { describeWeather, weatherFor, windLevel, type DayWeather } from "@/lib/weather";
+import { DayRibbon, PARTS } from "@/app/components/day-ribbon";
+import { DayStrip } from "@/app/components/day-strip";
+import { FilterBar } from "@/app/components/filter-bar";
+import { Footer } from "@/app/components/footer";
+import { COLUMN, Screen, Waiting } from "@/app/components/frame";
+import { Freshness } from "@/app/components/freshness";
+import { useWeather } from "@/app/components/hooks";
+import { Icon } from "@/app/components/icons";
+import { isFresh } from "@/app/components/results";
+import { SlotSheet, type Picked } from "@/app/components/slot-sheet";
+import { StarButton } from "@/app/components/star-button";
+import { Failed } from "@/app/components/tee-times";
+import { TimeChip } from "@/app/components/time-chip";
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
-/**
- * Everything about one course for a given day: every tee time, the
- * conditions you'd be playing in, and the course's rating.
- *
- * The list view deliberately shows only a handful of times per course —
- * this is where you come when you've decided you care about this course
- * and want the whole picture.
- */
-export function CourseDetail({
-  slug,
-  name,
-  city,
-  county,
-  bookingUrl,
-}: {
+export interface CourseSeed {
   slug: string;
   name: string;
   city: string;
   county: string;
   bookingUrl: string;
-}) {
-  const params = useSearchParams();
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+/** How often a course page left open asks the course again. */
+const LIVE_EVERY_MS = 2 * 60 * 1000;
+
+/** One course: all its times for a day, the weather, and what it's like. */
+export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSeed) {
   const router = useRouter();
-  const today = todayInUtah();
-  const date = params.get("date") ?? today;
-
-  const [course, setCourse] = useState<StaticCourse | null | undefined>(undefined);
-  const [weather, setWeather] = useState<DayWeather | null>(null);
-  const [checkedAt, setCheckedAt] = useState<string | null>(null);
-  /** True once the times on screen came from the course just now. */
-  const [live, setLive] = useState(false);
-  const filters = useFilters(date);
+  const { filters: raw, set, today, now, query } = useFilters();
+  const { date } = raw;
+  // A place filter chose which courses to list. This one's been chosen.
+  const filters = useMemo(
+    () => ({ ...raw, near: "", radius: null, region: "", county: "", q: "", starred: false }),
+    [raw]
+  );
+  const days = useDays(date, today);
+  const { coords } = useLocation();
+  const origin = useMemo(() => originFor(raw, coords), [raw, coords]);
+  const [picked, setPicked] = useState<Picked | null>(null);
   const [info, setInfo] = useState<CourseInfo | null>(null);
-  const now = useUtahNow();
+  const [arrivedWith] = useState(query);
 
-  // Ratings and reviews are the same every day, so they load once and
-  // independently of the tee times — no reason to hold up the list.
+  const held = days.get(date);
+  const file = held?.file;
+  const published = file?.courses.find((c) => c.slug === slug);
+
+  // Where the booking system lets a phone ask it directly, ask. The
+  // published copy is already on screen, so a slow or failed check costs
+  // nothing. See lib/live.ts.
+  const [live, setLive] = useState<{ date: string; at: string; slots: StaticSlot[] } | null>(null);
+  const platform = published?.platform;
+  const id = published?.id;
   useEffect(() => {
-    let cancelled = false;
-    loadCourseInfo().then((all) => {
-      if (!cancelled) setInfo(all[slug] ?? null);
-    });
+    if (!platform || !id || !canCheckLive(platform)) return;
+    let current = true;
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      const slots = await fetchLiveSlots(platform, id, name, date);
+      if (current && slots) setLive({ date, at: new Date().toISOString(), slots });
+    };
+    void check();
+    const timer = setInterval(check, LIVE_EVERY_MS);
+    document.addEventListener("visibilitychange", check);
     return () => {
-      cancelled = true;
+      current = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [platform, id, name, date]);
+
+  // Whichever was read last. A live answer from ten minutes ago loses to
+  // a published copy from two.
+  const useLive = live?.date === date && (!file || live.at > file.generatedAt);
+  const course = useMemo(
+    () =>
+      published && useLive && live
+        ? { ...published, slots: live.slots, error: undefined, partial: false }
+        : published,
+    [published, useLive, live]
+  );
+
+  useEffect(() => {
+    let current = true;
+    void loadCourseInfo().then((all) => current && setInfo(all[slug] ?? null));
+    return () => {
+      current = false;
     };
   }, [slug]);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setCourse(undefined);
+  const courses = useMemo(() => (course ? [course] : undefined), [course]);
+  useWeather(courses, date);
+  const weather = course ? weatherFor(course.lat, course.lon, date) : null;
 
-      // Always bypass caches here. This is the page someone is looking at
-      // with their thumb over the booking button, so it should reflect
-      // the latest published data rather than whatever the service worker
-      // happens to be holding.
-      const day = await loadDay(date);
-      if (cancelled) return;
+  const found = useMemo(
+    () => (courses ? search(courses, date, filters, now, origin, NONE) : null),
+    [courses, date, filters, now, origin]
+  );
+  const result = found?.results[0];
+  const day = found?.allDay[0];
 
-      const match = day?.courses.find((c) => c.slug === slug) ?? null;
-      setCourse(match);
-      setCheckedAt(day?.generatedAt ?? null);
-      setLive(false);
-
-      // Where the platform lets a browser ask it directly, ask. The
-      // published copy is already on screen, so a slow or failed check
-      // costs nothing; a successful one replaces it with what the course
-      // is selling right now. See lib/live.ts.
-      if (match && canCheckLive(match.platform)) {
-        void fetchLiveSlots(match.platform, match.id, match.name, date).then((slots) => {
-          if (cancelled || !slots) return;
-          setCourse({ ...match, slots, error: undefined, returned: slots.length });
-          setCheckedAt(new Date().toISOString());
-          setLive(true);
-        });
+  const counts = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const [d, { file }] of days) {
+      const c = file?.courses.filter((c) => c.slug === slug);
+      if (c && d >= today) {
+        const r = search(c, d, filters, now, null, NONE).results[0];
+        out.set(d, r?.times.length ?? 0);
       }
-
-      if (match) {
-        const forecast = await getDayWeather(match.lat, match.lon, date);
-        if (!cancelled) setWeather(forecast);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [slug, date]);
-
-  const back = `${basePath}/?${new URLSearchParams({ date, view: "course" })}`;
-
-  // Times that have already teed off come out first and separately from
-  // the filters, so "3 of 12" never counts this morning against a filter
-  // that had nothing to do with it.
-  const published = course?.slots ?? [];
-  const remaining = withoutPast(published, date, now);
-
-  // The same narrowing the list applies, so arriving here from a
-  // filtered list doesn't silently widen it again.
-  const visible = remaining.filter((slot) => {
-    if (slot.spots < filters.players) return false;
-    if (filters.holes !== "all" && slot.holes !== Number(filters.holes)) return false;
-    if (!inWindow(slot.time, filters.when)) return false;
-    if (filters.maxPrice != null) {
-      if (slot.price == null || slot.price > filters.maxPrice * 100) return false;
     }
-    return true;
-  });
+    if (result) out.set(date, result.times.length);
+    return out;
+  }, [days, slug, filters, now, today, result, date]);
+
+  // The whole day's list, as the first screen does: recording one course
+  // alone would make every other course's times look new afterwards.
+  const fresh = useMemo(() => {
+    if (!file) return NONE;
+    const keys = file.courses.flatMap((c) =>
+      c.slots.map((s) => slotKey(c.slug, s.time, s.holes, s.side))
+    );
+    return markSeen(date, keys, now.epochMs);
+  }, [file, date, now.epochMs]);
+
+  const others = [...counts].filter(([d, n]) => d !== date && n > 0).sort();
+  // The next day with times, or failing that an earlier one.
+  const next = others.find(([d]) => d > date) ?? others[0];
+  // Only claim the whole stretch is empty once all of it has been read.
+  const allRead = Array.from({ length: DAYS_AHEAD }, (_, i) =>
+    days.get(addDays(today, i))?.file?.courses.find((c) => c.slug === slug)
+  ).every((c) => c && !c.error);
+  const allEmpty = allRead && !next && filters.players === 1 && !filters.holes && !filters.maxPrice && !filters.from && !filters.to;
+  const back = (
+    <Link
+      href={`/${query}`}
+      onClick={(e) => {
+        const from = previousScreen();
+        // Going back keeps the list's scroll position. But a day or filter
+        // changed here should still be set when the list reappears.
+        if (from && (from !== "/" || query === arrivedWith)) {
+          e.preventDefault();
+          router.back();
+        }
+      }}
+      aria-label="Back"
+      className="flex h-12 w-12 shrink-0 items-center justify-center"
+    >
+      <Icon name="back" className="h-6 w-6" />
+    </Link>
+  );
 
   return (
-    <div className="min-h-screen bg-surface-0">
-      {/* Nothing is pinned on this page, but viewport-fit=cover still puts
-          the top of the document under the iPhone clock, so the back link
-          needs to clear it. */}
-      <main
-        className="mx-auto max-w-2xl px-4"
-        style={{
-          paddingTop: "calc(0.5rem + var(--safe-top))",
-          paddingBottom: "calc(4rem + var(--safe-bottom))",
-        }}
-      >
-        <a
-          href={back}
-          className="-ml-1 inline-flex h-11 items-center gap-1.5 pl-1 pr-4 text-[0.875rem] font-medium text-text-2"
-        >
-          <span aria-hidden>←</span> All courses
-        </a>
-
-        <DateStrip
-          today={today}
-          active={date}
-          onPick={(next) => {
-            const p = new URLSearchParams(params.toString());
-            p.set("date", next);
-            router.replace(`?${p}`, { scroll: false });
-          }}
-        />
-
-        <header className="mt-3 flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[1.625rem] font-bold leading-tight tracking-tight text-text-1">
-              {name}
-            </h1>
-            <p className="mt-1 text-sm text-text-2">
-              {city} · {county} County
-              {info && (
-                <>
-                  {" · "}
-                  <span className="text-crimson-bright">★ {info.rating.toFixed(1)}</span>
-                  <span className="text-text-3"> ({info.reviewCount})</span>
-                </>
-              )}
+    <Screen
+      title={
+        <div className="flex items-start pb-2 pr-2">
+          {back}
+          <div className="min-w-0 flex-1 pt-2.5">
+            <h1 className="wide text-xl font-extrabold leading-tight">{name}</h1>
+            <p className="mt-0.5 text-sm text-on-night-2">
+              {city}, {county} County
+              {result?.distance != null && `, ${Math.round(result.distance)} mi away`}
+            </p>
+            <p className="text-sm text-on-night-2">
+              <Freshness at={useLive ? live?.at : file?.generatedAt} now={now} live={useLive} />
             </p>
           </div>
-          <FavoriteStar slug={slug} />
-        </header>
-
-        <Stats slug={slug} />
-
-        <div className="mt-4 flex items-center gap-3">
-          <FilterButton filters={filters} scope="course" matching={visible.length} />
-          <ActiveFilters filters={filters} scope="course" className="min-w-0 flex-1" />
+          <StarButton slug={slug} name={name} />
         </div>
-
-        {weather && <Conditions weather={weather} date={date} today={today} />}
-
-        <div className="mt-5">
-          {course === undefined ? (
-            <ul className="flex animate-pulse flex-col gap-2" aria-hidden>
-              {Array.from({ length: 5 }).map((_, i) => (
-                <li key={i} className="h-[4.25rem] rounded-2xl bg-surface-1 ring-1 ring-line" />
-              ))}
-            </ul>
-          ) : course === null ? (
-            <Empty message="No data for this course on this day." />
-          ) : course.error ? (
-            <Empty message={`Couldn't load times — ${course.error}`} />
-          ) : published.length === 0 ? (
-            <Empty message="No openings published for this day." />
-          ) : remaining.length === 0 ? (
-            <Empty message="Every tee time here has already gone out today." />
-          ) : visible.length === 0 ? (
-            <Empty
-              message={`None of this course's ${remaining.length} remaining times match your filters.`}
-            />
-          ) : (
-            <>
-              <div className="mb-2 flex items-baseline justify-between px-0.5">
-                <h2 className="text-[0.6875rem] font-semibold uppercase tracking-wider text-text-3">
-                  {visible.length === remaining.length
-                    ? `${visible.length} tee times`
-                    : `${visible.length} of ${remaining.length} tee times`}
-                </h2>
-                <Freshness generatedAt={checkedAt} live={live} />
-              </div>
-              {/* The same row as the list view, rather than a second
-                  layout that drifts from it. Reusing it also brings the
-                  things this page was missing: cart pricing, the
-                  after-dark warning, and saving to Rounds on tap. */}
-              <ul className="flex flex-col gap-2">
-                {visible.map((slot, i) => {
-                  const hour = weatherAt(weather, slot.time);
-                  const booking: Booking = {
-                    id: `${slug}:${date}:${slot.time}:${slot.holes}:${i}`,
-                    time: slot.time,
-                    holes: slot.holes,
-                    playersOpen: slot.spots,
-                    price: slot.price,
-                    cart: slot.cart,
-                    withCart: slot.withCart,
-                    rate: slot.rate,
-                    side: slot.side,
-                    bookingUrl: slot.url,
-                    courseName: name,
-                    courseSlug: slug,
-                    courseCity: null,
-                    date,
-                    undatedLink: course.platform === "MEMBERSPORTS",
-                    sunset: weather?.sunset,
-                    weather: hour
-                      ? {
-                          temperatureF: hour.temperatureF,
-                          windMph: hour.windMph,
-                          icon: describeWeather(hour.weatherCode).icon,
-                        }
-                      : undefined,
-                  };
-                  return (
-                    <TeeTimeRow
-                      key={booking.id}
-                      booking={booking}
-                      players={filters.players}
-                      hideCourse
-                    />
-                  );
-                })}
-              </ul>
-            </>
-          )}
-        </div>
-
-        <About slug={slug} name={name} city={city} info={info} />
-
-        <a
-          href={bookingUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-6 block rounded-2xl bg-surface-2 py-3 text-center text-sm font-medium text-text-1"
-        >
-          Course website
-        </a>
-
-        <p className="mt-6 text-center text-[0.6875rem] text-text-3">
-          {formatDateLabel(date, today)} · times change by the minute, confirm on the
-          course&apos;s page
-        </p>
-      </main>
-    </div>
-  );
-}
-
-/**
- * The day's conditions, hour by hour through playable daylight. Wind gets
- * its own row because it's the one a golfer actually plans around.
- */
-function Conditions({
-  weather,
-  date,
-  today,
-}: {
-  weather: DayWeather;
-  date: string;
-  today: string;
-}) {
-  const hours = weather.hours.filter((h) => {
-    const hour = Number(h.time.slice(0, 2));
-    return hour >= 6 && hour <= 20 && hour % 2 === 0;
-  });
-
-  return (
-    <section className="mt-4 rounded-2xl bg-surface-1 p-4 ring-1 ring-line">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-[0.6875rem] font-semibold uppercase tracking-wider text-text-3">
-          {formatDateLabel(date, today)}
-        </h2>
-        <p className="text-sm text-text-2">
-          {weather.highF}° / {weather.lowF}°
-          {weather.maxPrecipChance >= 20 && (
-            <span className="ml-1.5 text-crimson-bright">{weather.maxPrecipChance}% rain</span>
-          )}
-        </p>
-      </div>
-
-      <div className="mt-3 flex justify-between gap-1">
-        {hours.map((h) => (
-          <div key={h.time} className="min-w-0 flex-1 text-center">
-            <div className="text-[0.625rem] text-text-3">{formatTime(h.time).replace(":00", "")}</div>
-            <div className="mt-0.5 text-base">{describeWeather(h.weatherCode).icon}</div>
-            <div className="mt-0.5 text-[0.8125rem] font-medium text-text-1 tabular-nums">
-              {h.temperatureF}°
-            </div>
-            <div
-              className={`text-[0.625rem] tabular-nums ${
-                // The same three bands as the tee-time rows. Two rules
-                // for one number meant 11mph read grey here and amber
-                // three inches further down the same screen.
-                windClass(h.windMph)
-              }`}
-            >
-              {h.windMph}mph
+      }
+      pinned={
+        <>
+          <div className="on-night bg-night">
+            <div className={COLUMN}>
+              <DayStrip
+                today={today}
+                active={date}
+                counts={counts}
+                unit="time"
+                onPick={(d) => set({ date: d })}
+              />
             </div>
           </div>
-        ))}
+          <div className="border-b border-line bg-sheet">
+            <div className={COLUMN}>
+              <FilterBar
+                filters={raw}
+                set={set}
+                matching={result ? `Show ${plural(result.times.length, "time")}` : "Done"}
+              />
+            </div>
+          </div>
+        </>
+      }
+    >
+      <div className={COLUMN}>
+        {!found ? (
+          held && !file ? (
+            <Failed date={date} />
+          ) : (
+            <Waiting rows={2} />
+          )
+        ) : (
+          <section aria-label="Tee times" className="bg-sheet pb-4 lg:mt-4 lg:rounded-xl">
+            {day && (
+              <DayRibbon
+                date={date}
+                results={found.allDay}
+                from={filters.from}
+                to={filters.to}
+                unit="time"
+                onChange={set}
+              />
+            )}
+            {result && course ? (
+              <Times
+                times={result.times}
+                sun={sunTimes(date, course.lat, course.lon)}
+                isNew={(t) => isFresh(fresh, slug, t)}
+                onPick={(time) => setPicked({ course, date, time })}
+              />
+            ) : (
+              <div className="px-4 py-8 text-center">
+                <p className="wide text-lg font-bold">
+                  {found.unreachable.length
+                    ? "Couldn't check this course"
+                    : found.filteredOut.length
+                      ? "No times fit your search"
+                      : date === today
+                        ? "No times left today"
+                        : "Nothing listed for this day"}
+                </p>
+                <p className="mx-auto mt-1 max-w-prose text-ink-2">
+                  {found.unreachable.length
+                    ? "Its booking system didn't answer. Its own page may still be working."
+                    : found.filteredOut.length
+                      ? "There are other times on this day."
+                      : allEmpty
+                        ? "Nothing is listed in the next ten days. It may be closed for the season."
+                        : "It may be full, closed for the season, or not open for booking yet."}
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {found.filteredOut.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        set({ players: 1, holes: null, from: null, to: null, maxPrice: null })
+                      }
+                      className="min-h-11 rounded-lg bg-sun px-4 font-bold text-on-sun"
+                    >
+                      Show all times
+                    </button>
+                  )}
+                  {next && (
+                    <button
+                      type="button"
+                      onClick={() => set({ date: next[0] })}
+                      className="min-h-11 rounded-lg bg-chip px-4 font-semibold"
+                    >
+                      {formatLongDate(next[0])}: {plural(next[1], "time")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            {course?.partial && (
+              <p className="px-4 pt-3 text-sm text-ink-2">
+                This course&apos;s list may be missing some times. Its own page has them all.
+              </p>
+            )}
+          </section>
+        )}
+
+        <div className="mt-1.5 flex flex-col gap-1.5 lg:mt-3 lg:grid lg:grid-cols-2 lg:gap-3">
+          {weather && <Hours weather={weather} date={date} />}
+          <About slug={slug} name={name} city={city} info={info} bookingUrl={bookingUrl} />
+        </div>
+        <Footer />
       </div>
-    </section>
+
+      {picked && (
+        <SlotSheet
+          picked={picked}
+          players={filters.players}
+          weather={weather}
+          onClose={() => setPicked(null)}
+        />
+      )}
+    </Screen>
   );
 }
 
-/** Mirrors the list's part-of-day windows so the two agree. */
-const WINDOWS: Record<string, [string, string]> = {
-  morning: ["00:00", "11:59"],
-  midday: ["12:00", "16:59"],
-  evening: ["17:00", "23:59"],
-};
-
-function inWindow(time: string, when: string): boolean {
-  const range = WINDOWS[when];
-  if (!range) return true;
-  return time >= range[0] && time <= range[1];
-}
-
-/**
- * The same ten-day strip as the list view.
- *
- * Written locally rather than shared with the list's version because
- * that one navigates to "/?date=…"; here the day should change without
- * leaving the course.
- */
-function DateStrip({
-  today,
-  active,
+function Times({
+  times,
+  sun,
+  isNew,
   onPick,
 }: {
-  today: string;
-  active: string;
-  onPick: (date: string) => void;
+  times: TeeTime[];
+  sun: ReturnType<typeof sunTimes>;
+  isNew: (t: TeeTime) => boolean;
+  onPick: (t: TeeTime) => void;
 }) {
-  const dates = Array.from({ length: 10 }, (_, i) => addDays(today, i));
-
-  return (
-    <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {dates.map((date) => {
-        const d = new Date(`${date}T12:00:00`);
-        const isActive = date === active;
-        return (
-          <button
-            key={date}
-            onClick={() => onPick(date)}
-            className={`flex w-[3.25rem] shrink-0 flex-col items-center rounded-xl py-2 transition ${
-              isActive
-                ? "bg-crimson text-white shadow-sm shadow-crimson/30"
-                : "bg-surface-2 text-text-2 active:bg-surface-3"
-            }`}
-          >
-            <span className="text-[0.625rem] font-medium uppercase tracking-wide opacity-75">
-              {date === today ? "Today" : d.toLocaleDateString("en-US", { weekday: "short" })}
-            </span>
-            <span className="text-base font-semibold leading-tight tabular-nums">
-              {d.getDate()}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/**
- * What the course is like, and what golfers said about it.
- *
- * The facts come first and the opinions second, deliberately. Choosing
- * between two open tee times is mostly a question of "is this course
- * long / hilly / hard", which a star rating doesn't answer and a
- * scorecard does.
- */
-/**
- * The facts strip: what the round is, at a glance, above the times.
- *
- * Style, length and walkability are what decide between two courses with
- * openings at the same hour, so they belong at the top rather than
- * buried under the tee sheet.
- */
-function Stats({ slug }: { slug: string }) {
-  const profile = getProfile(slug);
-  if (!profile) return null;
-
-  const cells = [
-    profile.style && { label: "Style", value: profile.style },
-    profile.holes && { label: "Holes", value: String(profile.holes) },
-    profile.par && { label: "Par", value: String(profile.par) },
-    profile.yardage && { label: "Yards", value: profile.yardage.toLocaleString() },
-    profile.slope && { label: "Slope", value: String(profile.slope) },
-    profile.walkable && { label: "Walking", value: profile.walkable },
-  ].filter(Boolean) as { label: string; value: string }[];
-
-  if (cells.length === 0) return null;
-
-  // Columns follow the number of cells rather than being fixed at three,
-  // which left an empty square whenever a course had two facts or four.
-  const columns = cells.length <= 3 ? cells.length : cells.length === 4 ? 2 : 3;
-
-  return (
-    <dl
-      className="mt-3 grid gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line"
-      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-    >
-      {cells.map((cell) => (
-        <div key={cell.label} className="bg-surface-1 px-3 py-2.5">
-          <dt className="text-[0.625rem] font-medium uppercase tracking-wide text-text-3">
-            {cell.label}
-          </dt>
-          <dd className="mt-0.5 truncate text-[0.875rem] font-semibold text-text-1">{cell.value}</dd>
+  return PARTS.map((part) => {
+    const mine = times.filter(
+      (t) => (!part.from || t.time >= part.from) && (!part.to || t.time <= part.to)
+    );
+    if (mine.length === 0) return null;
+    return (
+      <div key={part.label} className="px-4 pt-4">
+        <h2 className="wide font-bold">
+          {part.label}{" "}
+          <span className="text-sm font-normal text-ink-2">{plural(mine.length, "time")}</span>
+        </h2>
+        <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))] gap-2">
+          {mine.map((t) => (
+            <TimeChip key={t.time} time={t} dark={inTheDark(t.time, sun)} fresh={isNew(t)} onPick={() => onPick(t)} />
+          ))}
         </div>
-      ))}
-    </dl>
-  );
+      </div>
+    );
+  });
 }
 
-/** Star toggle, matching the one in the list view. */
-function FavoriteStar({ slug }: { slug: string }) {
-  const favorites = useSyncExternalStore(
-    favoritesStore.subscribe,
-    favoritesStore.getSnapshot,
-    favoritesStore.getServerSnapshot
-  );
-  const on = favorites.includes(slug);
-
+/** Weather through the playing day, wind included: it's what costs shots. */
+function Hours({ weather, date }: { weather: DayWeather; date: string }) {
+  const from = (weather.sunrise ?? "07:00").slice(0, 2);
+  const to = (weather.sunset ?? "20:00").slice(0, 2);
+  const hours = weather.hours.filter((h) => h.time.slice(0, 2) >= from && h.time.slice(0, 2) <= to);
   return (
-    <button
-      onClick={() => favoritesStore.toggle(slug)}
-      aria-label={on ? "Remove from starred courses" : "Star this course"}
-      aria-pressed={on}
-      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-lg leading-none ${
-        on ? "text-crimson-bright" : "text-text-3"
-      }`}
-    >
-      {on ? "★" : "☆"}
-    </button>
+    <section className="bg-sheet py-4 lg:rounded-xl">
+      <h2 className="wide px-4 font-bold">Weather on {formatLongDate(date)}</h2>
+      {weather.sunrise && weather.sunset && (
+        <p className="px-4 text-sm text-ink-2">
+          Sunrise {formatHour(weather.sunrise)}, sunset {formatHour(weather.sunset)}
+        </p>
+      )}
+      <ol className="no-scrollbar mt-3 flex overflow-x-auto px-2">
+        {hours.map((h) => {
+          const sky = describeWeather(h.weatherCode);
+          const wind = windLevel(h.windMph);
+          return (
+            <li key={h.time} className="flex min-w-14 flex-1 flex-col items-center text-sm">
+              <span className="whitespace-nowrap text-ink-2">{formatHour(h.time)}</span>
+              <span role="img" aria-label={sky.label} className="my-1 text-xl leading-none">
+                {sky.icon}
+              </span>
+              <span className="text-base font-bold">{h.temperatureF}°</span>
+              <span className={wind === "windy" ? "font-bold text-alert" : "text-ink-2"}>
+                {h.windMph} mph
+              </span>
+              {h.precipChance >= 20 && <span className="font-medium text-link">{h.precipChance}%</span>}
+            </li>
+          );
+        })}
+      </ol>
+      {hours.some((h) => h.precipChance >= 20) && (
+        <p className="px-4 pt-2 text-sm text-ink-2">Percentages are the chance of rain or snow.</p>
+      )}
+    </section>
   );
 }
 
@@ -471,123 +384,76 @@ function About({
   name,
   city,
   info,
+  bookingUrl,
 }: {
   slug: string;
   name: string;
   city: string;
   info: CourseInfo | null;
+  bookingUrl: string;
 }) {
-  const profile = getProfile(slug);
-  const blurb = profile?.notes ?? info?.summary;
-
-  // Style, holes and walkability moved to the stats strip at the top of
-  // the page, so this is the prose and the opinions only — repeating
-  // them here made the same three facts appear twice on one screen.
-
-  // The Maps link stands on its own, so this section is worth rendering
-  // even with no profile and no Places data at all.
+  const p = getProfile(slug);
+  const facts = [
+    p?.holes && ["Holes", p.holes],
+    p?.par && ["Par", p.par],
+    p?.yardage && ["Yards", p.yardage.toLocaleString("en-US")],
+    p?.slope && ["Slope", p.slope],
+    p?.style && ["Style", p.style],
+    p?.walkable && ["Walking", p.walkable],
+    p?.designer && ["Designer", p.designer],
+    p?.opened && ["Opened", p.opened],
+  ].filter(Boolean) as [string, string | number][];
+  const blurb = p?.notes ?? info?.summary;
+  const out = "flex min-h-12 items-center justify-between font-semibold text-link";
 
   return (
-    <section className="mt-5 flex flex-col gap-2 rounded-2xl bg-surface-1 px-4 py-3.5 ring-1 ring-line">
-      {(profile?.designer || profile?.opened) && (
-        <p className="text-[0.75rem] text-text-3">
-          {[profile.designer, profile.opened && `est. ${profile.opened}`]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
+    <section className="bg-sheet p-4 lg:rounded-xl">
+      <h2 className="wide font-bold">About the course</h2>
+      {blurb && <p className="mt-1 max-w-prose leading-relaxed">{blurb}</p>}
+      {facts.length > 0 && (
+        <dl className="mt-3 grid grid-cols-2 gap-x-6">
+          {facts.map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-3 border-b border-line py-2">
+              <dt className="text-ink-2">{k}</dt>
+              <dd className="text-right font-semibold">{v}</dd>
+            </div>
+          ))}
+        </dl>
       )}
-
-      {blurb && <p className="text-[0.8125rem] leading-relaxed text-text-2">{blurb}</p>}
-
-      {/* Reviews without an API key. Google Maps' URL scheme is public
-          and free to link to, so when Places isn't configured the app
-          still gets you to real reviews — one tap instead of inline. */}
-      {!info && (
-        <a
-          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-            `${name} golf course ${city} Utah`
-          )}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-center gap-1.5 rounded-xl bg-surface-2 py-2.5 text-[0.8125rem] font-medium text-text-1 active:bg-surface-3"
-        >
-          Reviews &amp; photos on Google Maps
-          <span aria-hidden className="text-text-3">↗</span>
-        </a>
-      )}
-
       {info?.reviews?.length ? (
-        <div className="border-t border-line pt-3">
-          <ul className="flex flex-col gap-3">
+        <div className="mt-4">
+          <h3 className="font-semibold">
+            {info.rating.toFixed(1)} from {info.reviewCount.toLocaleString("en-US")} Google reviews
+          </h3>
+          <ul className="mt-2 flex flex-col gap-3">
             {info.reviews.map((r, i) => (
-              <li key={i} className="text-[0.8125rem] leading-relaxed">
-                <p className="text-text-2">
-                  <span className="text-crimson-bright">
-                    {"★".repeat(Math.round(r.rating))}
-                  </span>{" "}
-                  <span className="text-text-3">
-                    {r.author} · {r.when}
-                  </span>
+              <li key={i}>
+                <p className="line-clamp-4">{r.text}</p>
+                <p className="text-sm text-ink-2">
+                  {r.author}, {Math.round(r.rating)} of 5, {r.when}
                 </p>
-                {/* Clamped rather than truncated in JS so the full text
-                    stays selectable and readable to a screen reader. */}
-                <p className="mt-0.5 line-clamp-4 text-text-2">{r.text}</p>
               </li>
             ))}
           </ul>
-          {/* Google's terms require reviews be attributed and link back. */}
-          <p className="mt-3 text-[0.6875rem] text-text-3">
-            Reviews from Google
-            {info.mapsUrl && (
-              <>
-                {" · "}
-                <a
-                  href={info.mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline"
-                >
-                  See all on Google Maps
-                </a>
-              </>
-            )}
-          </p>
         </div>
       ) : null}
+      <ul className="mt-2 divide-y divide-line">
+        <li>
+          <a href={bookingUrl} target="_blank" rel="noopener noreferrer" className={out}>
+            Course booking page <Icon name="out" className="h-4 w-4" />
+          </a>
+        </li>
+        <li>
+          <a
+            href={info?.mapsUrl ?? mapsUrl(name, city)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={out}
+          >
+            Directions and reviews on Google Maps <Icon name="out" className="h-4 w-4" />
+          </a>
+        </li>
+      </ul>
     </section>
-  );
-}
-
-/**
- * How current the times are.
- *
- * There was a Refresh button here and it's gone. Opening this page
- * already bypasses every cache, so the button re-fetched a file that
- * hadn't changed and appeared to do nothing — which is worse than not
- * offering it. The data is only ever as new as the last scheduled
- * build, so the honest thing is to say when that was — unless the
- * course was just asked directly (lib/live.ts), which it says instead.
- */
-function Freshness({ generatedAt, live = false }: { generatedAt: string | null; live?: boolean }) {
-  const clock = generatedAt
-    ? new Date(generatedAt).toLocaleTimeString("en-US", {
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "America/Denver",
-      })
-    : null;
-
-  return (
-    <p className="text-[0.6875rem] text-text-3">
-      {clock ? (live ? `Live from the course · ${clock}` : `Updated ${clock}`) : "Loading…"}
-    </p>
-  );
-}
-
-function Empty({ message }: { message: string }) {
-  return (
-    <div className="rounded-2xl border border-dashed border-line px-6 py-10 text-center text-sm text-text-2">
-      {message}
-    </div>
   );
 }

@@ -46,14 +46,28 @@ const store = {
 
   subscribe(listener: () => void) {
     store.listeners.add(listener);
-    if (store.listeners.size === 1) store.schedule();
+    if (store.listeners.size === 1) {
+      store.schedule();
+      document.addEventListener("visibilitychange", store.wake);
+    }
     return () => {
       store.listeners.delete(listener);
       if (store.listeners.size === 0 && store.timer != null) {
         clearTimeout(store.timer);
         store.timer = null;
       }
+      if (store.listeners.size === 0) document.removeEventListener("visibilitychange", store.wake);
     };
+  },
+
+  /** Timers stop while a phone sleeps, so catch up on the way back in. */
+  wake() {
+    if (document.visibilityState !== "visible") return;
+    const next = read();
+    // The epoch always differs; only a new minute is worth a render.
+    if (next.slice(0, 16) === store.snapshot?.slice(0, 16)) return;
+    store.snapshot = next;
+    for (const l of store.listeners) l();
   },
 
   /**

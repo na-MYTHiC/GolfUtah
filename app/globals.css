@@ -1,76 +1,219 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
 
 /**
- * Dark theme with a crimson accent — a single fixed palette rather than
- * following the system, so the app looks the same on every phone.
+ * First light over the Wasatch: a night-blue bar at the top, a pale sky
+ * behind the page, and one sun yellow that always means "chosen" or "do
+ * this". Light by default because the app gets read outdoors; it follows
+ * the phone into dark mode.
  *
- * Surfaces are cool near-blacks, lifted very slightly toward blue (red
- * and green equal, blue a few points above). They were warm-tinted for a
- * while, on the theory that a touch of red in the grey would keep the
- * crimson in the same family — in practice that read as brown rather than
- * as black, which is the one thing a dark theme shouldn't do. The ramp
- * now matches AniLog's, which is the reference for what this should look
- * like; the crimson carries the warmth on its own and doesn't need the
- * background's help.
+ * The bar is the same night blue in both, which is also what keeps the
+ * iPhone clock readable: it's drawn in white over whatever is there.
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
-  /*
-   * The notch and the home indicator, named so they compose into calc()
-   * — and so a test browser can override them, since Chrome reports zero
-   * for every inset no matter how the viewport is configured.
-   *
-   * This app sets viewport-fit=cover with a translucent status bar, so on
-   * an iPhone the page genuinely extends under the clock. Anything pinned
-   * to the top of the screen has to pay for that itself.
-   */
+  /* Named so they compose into calc(), and so a test can override them. */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-  --surface-0: #0d0d12; /* page */
-  --surface-1: #16161f; /* cards */
-  --surface-2: #1f1f2b; /* chips, inputs */
-  --surface-3: #2a2a38; /* hover / pressed — extends the ramp one step */
+  --night: #17234d;
+  --night-2: #2a3a70;
+  --on-night: #ffffff;
+  --on-night-2: #b9c5e6;
+  --sun: #ffc83d;
+  --on-sun: #131b36;
 
-  --text-1: #f4f4f7; /* primary */
-  --text-2: #8a8a99; /* secondary */
-  /* AniLog's muted tier is #5a5a68. Two points lighter here because this
-     app puts real content in it — the AM/PM on every row, the last-checked
-     time — where AniLog's carries labels you can skip. #5a5a68 measured
-     3.07:1 against the page; this holds the 3.6:1 the warm palette had. */
-  --text-3: #6a6a7a; /* muted */
+  --page: #eaf0f8;
+  --sheet: #ffffff;
+  --ink: #131b36;
+  --ink-2: #4c5876;
+  --chip: #dfe7f6;
+  --chip-2: #cbd7ee;
+  --line: #d6deec;
+  --link: #2443a8;
+  --alert: #a3321a;
 
-  --crimson: #dc143c;
-  --crimson-bright: #f0325a;
-  --crimson-dim: #8f0d27;
+  --dawn: #ffd9a8;
+  --midday: #c4def8;
+  --dusk: #c3b2e4;
+  --bar: #2a3a70;
+  --dark: #8f9ac4;
+}
 
-  /* AniLog draws lines as 6% white. Baked to a hex here because these are
-     consumed as Tailwind colour tokens, and a translucent one would stack
-     wherever a ring and a border meet. */
-  --border: #25252e;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --night: #17234d;
+    --page: #0b1022;
+    --sheet: #141b35;
+    --ink: #f1f4fc;
+    --ink-2: #a9b4d0;
+    --chip: #222e58;
+    --chip-2: #2f3d70;
+    --line: #28345c;
+    --link: #a9bcff;
+    --alert: #ffa088;
+
+    --dawn: #5a4335;
+    --midday: #23406b;
+    --dusk: #42346b;
+    --bar: #c4d2f7;
+    --dark: #0d1430;
+  }
 }
 
 @theme inline {
-  --color-surface-0: var(--surface-0);
-  --color-surface-1: var(--surface-1);
-  --color-surface-2: var(--surface-2);
-  --color-surface-3: var(--surface-3);
-  --color-text-1: var(--text-1);
-  --color-text-2: var(--text-2);
-  --color-text-3: var(--text-3);
-  --color-crimson: var(--crimson);
-  --color-crimson-bright: var(--crimson-bright);
-  --color-crimson-dim: var(--crimson-dim);
-  --color-line: var(--border);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-night: var(--night);
+  --color-night-2: var(--night-2);
+  --color-on-night: var(--on-night);
+  --color-on-night-2: var(--on-night-2);
+  --color-sun: var(--sun);
+  --color-on-sun: var(--on-sun);
+  --color-page: var(--page);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-chip: var(--chip);
+  --color-chip-2: var(--chip-2);
+  --color-line: var(--line);
+  --color-link: var(--link);
+  --color-alert: var(--alert);
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
 }
 
 body {
-  background: var(--surface-0);
-  color: var(--text-1);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
-  /* Stops iOS tinting the background grey when the page overscrolls. */
-  overscroll-behavior-y: none;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+summary,
+input[type="range"] {
+  touch-action: manipulation;
+}
+button,
+summary {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+.on-night :focus-visible {
+  outline-color: var(--sun);
+}
+
+/* Archivo's width axis does the work a second typeface would: narrow for
+   figures that have to sit side by side, wide for names and titles. */
+.narrow {
+  font-stretch: 84%;
+}
+.wide {
+  font-stretch: 112%;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Long lists: skip the layout of what's off screen. */
+.offscreen-ok {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 9rem;
+}
+
+/* The page behind an open sheet stays put. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 34rem;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: var(--sheet);
+  color: var(--ink);
+}
+dialog.sheet::backdrop {
+  background: rgb(8 12 28 / 0.55);
+}
+@media (min-width: 48rem) {
+  dialog.sheet {
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    border-radius: 1.25rem;
+  }
+}
+
+/* Two sliders on one track. Only the handles take touches, so neither
+   slider covers the other. */
+.window-slider {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  pointer-events: none;
+}
+.window-slider::-webkit-slider-thumb {
+  appearance: none;
+  pointer-events: auto;
+  width: 2.75rem;
+  height: 5rem;
+  cursor: ew-resize;
+  border: 0;
+  background: linear-gradient(var(--ink), var(--ink)) center / 2px 0.7rem no-repeat, radial-gradient(circle, var(--sheet) 0 0.68rem, var(--ink) 0.7rem 0.82rem, transparent 0.84rem);
+}
+.window-slider::-moz-range-thumb {
+  pointer-events: auto;
+  width: 2.75rem;
+  height: 5rem;
+  cursor: ew-resize;
+  border: 0;
+  background: linear-gradient(var(--ink), var(--ink)) center / 2px 0.7rem no-repeat, radial-gradient(circle, var(--sheet) 0 0.68rem, var(--ink) 0.7rem 0.82rem, transparent 0.84rem);
+}
+.window-slider:focus-visible {
+  outline: none;
+}
+.window-slider:focus-visible::-webkit-slider-thumb {
+  background: radial-gradient(circle, var(--sheet) 0 0.68rem, var(--link) 0.7rem 1.02rem, transparent 1.04rem);
+}
+.window-slider:focus-visible::-moz-range-thumb {
+  background: radial-gradient(circle, var(--sheet) 0 0.68rem, var(--link) 0.7rem 1.02rem, transparent 1.04rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.sheet[open] {
+    animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(2.5rem);
+      opacity: 0;
+    }
+  }
+  .waiting {
+    animation: wait 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes wait {
+    to {
+      opacity: 0.45;
+    }
+  }
 }

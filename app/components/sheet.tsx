@@ -1,94 +1,112 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { Icon } from "./icons";
 
 /**
- * The panel that slides up from the bottom, shared so every one of them
- * looks and behaves the same.
+ * The panel that slides up from the bottom. A native modal dialog, so
+ * focus moves in, stays in and comes back, Escape closes it, and it sits
+ * above everything whatever is pinned or blurred underneath.
  *
- * Lifted out of the rounds sheet when a second one arrived. Two sheets
- * built separately drift — a radius here, a padding there — and the app
- * stops feeling like one thing. Same reason the close button, the
- * backdrop and the scroll lock live here rather than in each caller.
- *
- * Rendered through a portal at the end of <body>. Both callers live in
- * the sticky header, which has a backdrop-blur, and a backdrop-filter
- * makes its element the containing block for fixed-position descendants:
- * `fixed inset-0` stops meaning "the viewport" and clips to the header.
- * A portal steps out of that entirely, which is the only fix that keeps
- * the blur.
- *
- * No mounted guard needed: a sheet only exists once its button has been
- * pressed, which cannot happen during a static prerender.
+ * Mount it to open it.
  */
-export function BottomSheet({
+export function Sheet({
   title,
-  subtitle,
   onClose,
   children,
+  footer,
 }: {
   title: string;
-  subtitle?: ReactNode;
   onClose: () => void;
   children: ReactNode;
+  footer?: ReactNode;
 }) {
-  // Callers pass an inline closure, which is a new function every render.
-  // Held in a ref so the effect below runs once per opening rather than
-  // tearing down and re-locking the page on each render.
-  const close = useRef(onClose);
-  useEffect(() => {
-    close.current = onClose;
-  }, [onClose]);
+  const ref = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
-    // Body scroll would otherwise run on underneath the open sheet.
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close.current();
-    };
-    window.addEventListener("keydown", onKey);
-
-    return () => {
-      document.body.style.overflow = previous;
-      window.removeEventListener("keydown", onKey);
-    };
+  // Layout effect, so it closes while still on the page: that's what hands
+  // focus back to the button that opened it.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => dialog?.close();
   }, []);
 
-  return createPortal(
-    <div data-sheet className="fixed inset-0 z-50 flex flex-col justify-end">
-      <button
-        aria-label="Close"
-        onClick={onClose}
-        className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="relative max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-surface-1 ring-1 ring-line"
-        style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom))" }}
-      >
-        <div className="sticky top-0 flex items-center justify-between border-b border-line bg-surface-1 px-4 py-3">
-          <div>
-            <h2 className="text-[1.0625rem] font-semibold text-text-1">{title}</h2>
-            {subtitle && <p className="text-[0.6875rem] text-text-3">{subtitle}</p>}
-          </div>
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      // The dialog fills its own box, so a click that lands on the element
+      // itself came from the backdrop.
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="flex min-h-full flex-col">
+        <header className="sticky top-0 z-10 flex items-center justify-between bg-sheet pl-5 pr-2 pt-2">
+          <h2 className="wide text-lg font-bold">{title}</h2>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-m-2 p-2 text-lg text-text-3"
+            className="flex h-12 w-12 items-center justify-center rounded-full text-ink-2 active:bg-chip"
           >
-            ✕
+            <Icon name="close" />
           </button>
+        </header>
+        <div
+          className="px-5 pt-1"
+          style={{ paddingBottom: footer ? "1rem" : "calc(1.5rem + var(--safe-bottom))" }}
+        >
+          {children}
         </div>
-
-        {children}
+        {footer && (
+          <div
+            className="sticky bottom-0 border-t border-line bg-sheet px-5 pt-3"
+            style={{ paddingBottom: "calc(0.75rem + var(--safe-bottom))" }}
+          >
+            {footer}
+          </div>
+        )}
       </div>
-    </div>,
-    document.body
+    </dialog>
+  );
+}
+
+/** A row of choices where exactly one is on. */
+export function Choices<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+  hideLabel = false,
+}: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  hideLabel?: boolean;
+}) {
+  return (
+    <fieldset>
+      <legend className={hideLabel ? "sr-only" : "mb-2 font-semibold"}>{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={o.value === value}
+            onClick={() => onChange(o.value)}
+            className={`min-h-11 rounded-lg px-4 text-[0.9375rem] font-medium ${
+              o.value === value ? "bg-sun text-on-sun" : "bg-chip text-ink active:bg-chip-2"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }

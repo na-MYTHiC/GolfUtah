@@ -10,6 +10,8 @@
  * round than most weather apps suggest), and precipitation chance.
  */
 
+import { toMinutes } from "./format";
+
 const API = "https://api.open-meteo.com/v1/forecast";
 
 /** Forecasts change slowly; no sense re-fetching per request. */
@@ -43,6 +45,11 @@ export interface DayWeather {
 
 const cache = new Map<string, { at: number; value: DayWeather | null }>();
 
+/** A failed forecast is retried sooner than a good one is refreshed. */
+const RETRY_MS = 60 * 1000;
+
+const placeKey = (lat: number, lon: number) => `${lat.toFixed(2)},${lon.toFixed(2)}`;
+
 interface OpenMeteoResponse {
   hourly?: {
     time: string[];
@@ -75,18 +82,54 @@ export function describeWeather(code: number): { label: string; icon: string } {
   return { label: "Thunderstorm", icon: "⛈️" };
 }
 
-export async function getDayWeather(
-  latitude: number,
-  longitude: number,
-  date: string
-): Promise<DayWeather | null> {
-  const key = `${latitude.toFixed(3)},${longitude.toFixed(3)},${date}`;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+function parse(data: OpenMeteoResponse, date: string): DayWeather | null {
+  if (!data.hourly?.time?.length) return null;
+  const hourly = data.hourly;
+  const hours: HourWeather[] = hourly.time.map((stamp, i) => ({
+    time: stamp.slice(11, 16),
+    temperatureF: Math.round(hourly.temperature_2m[i]),
+    windMph: Math.round(hourly.wind_speed_10m[i]),
+    precipChance: hourly.precipitation_probability[i] ?? 0,
+    weatherCode: hourly.weather_code[i],
+  }));
 
+  // Daylight hours only — a 3am low tells a golfer nothing.
+  const playable = hours.filter((h) => h.time >= "06:00" && h.time < "21:00");
+  const sample = playable.length > 0 ? playable : hours;
+  return {
+    date,
+    hours,
+    highF: Math.max(...sample.map((h) => h.temperatureF)),
+    lowF: Math.min(...sample.map((h) => h.temperatureF)),
+    maxPrecipChance: Math.max(...sample.map((h) => h.precipChance)),
+    // Already course-local: the request pins timezone to America/Denver.
+    sunrise: data.daily?.sunrise?.[0]?.slice(11, 16),
+    sunset: data.daily?.sunset?.[0]?.slice(11, 16),
+  };
+}
+
+/**
+ * The day's forecast for every place, in one request.
+ *
+ * Open-Meteo takes a list of coordinates. Asking course by course was up
+ * to sixty requests each time a day was opened.
+ */
+export async function loadWeather(
+  places: { lat: number; lon: number }[],
+  date: string
+): Promise<void> {
+  const wanted = new Map<string, { lat: number; lon: number }>();
+  for (const p of places) {
+    const hit = cache.get(`${placeKey(p.lat, p.lon)}|${date}`);
+    if (hit && Date.now() - hit.at < (hit.value ? CACHE_TTL_MS : RETRY_MS)) continue;
+    wanted.set(placeKey(p.lat, p.lon), p);
+  }
+  if (wanted.size === 0) return;
+
+  const keys = [...wanted.keys()];
   const params = new URLSearchParams({
-    latitude: String(latitude),
-    longitude: String(longitude),
+    latitude: keys.map((k) => k.split(",")[0]).join(","),
+    longitude: keys.map((k) => k.split(",")[1]).join(","),
     hourly: "temperature_2m,precipitation_probability,weather_code,wind_speed_10m",
     daily: "sunrise,sunset",
     temperature_unit: "fahrenheit",
@@ -96,47 +139,30 @@ export async function getDayWeather(
     end_date: date,
   });
 
+  let found: (DayWeather | null)[] = [];
   try {
     const resp = await fetch(`${API}?${params}`, { signal: AbortSignal.timeout(8000) });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-
-    const data: OpenMeteoResponse = await resp.json();
-    if (!data.hourly?.time?.length) throw new Error("no hourly data");
-
-    const hours: HourWeather[] = data.hourly.time.map((stamp, i) => ({
-      time: stamp.slice(11, 16),
-      temperatureF: Math.round(data.hourly!.temperature_2m[i]),
-      windMph: Math.round(data.hourly!.wind_speed_10m[i]),
-      precipChance: data.hourly!.precipitation_probability[i] ?? 0,
-      weatherCode: data.hourly!.weather_code[i],
-    }));
-
-    // Daylight hours only — a 3am low tells a golfer nothing.
-    const playable = hours.filter((h) => {
-      const hour = Number(h.time.slice(0, 2));
-      return hour >= 6 && hour <= 20;
-    });
-    const sample = playable.length > 0 ? playable : hours;
-
-    const value: DayWeather = {
-      date,
-      hours,
-      highF: Math.max(...sample.map((h) => h.temperatureF)),
-      lowF: Math.min(...sample.map((h) => h.temperatureF)),
-      maxPrecipChance: Math.max(...sample.map((h) => h.precipChance)),
-      // Already course-local: the request pins timezone to America/Denver.
-      sunrise: data.daily?.sunrise?.[0]?.slice(11, 16),
-      sunset: data.daily?.sunset?.[0]?.slice(11, 16),
-    };
-
-    cache.set(key, { at: Date.now(), value });
-    return value;
+    if (resp.ok) {
+      // One place answers with an object, several with a list.
+      const body = (await resp.json()) as OpenMeteoResponse | OpenMeteoResponse[];
+      found = (Array.isArray(body) ? body : [body]).map((d) => parse(d, date));
+    }
   } catch {
-    // Weather is a nice-to-have; a forecast outage shouldn't blank the
-    // tee times. Cache the failure briefly so we don't retry per course.
-    cache.set(key, { at: Date.now(), value: null });
-    return null;
+    // Weather is a nicety; the tee times stand without it.
   }
+  keys.forEach((k, i) => {
+    const id = `${k}|${date}`;
+    // A failed refresh keeps the forecast already held.
+    const value = found[i] ?? cache.get(id)?.value ?? null;
+    // Held but not renewed: due again after RETRY_MS rather than the full term.
+    const renewed = Boolean(found[i]) || value === null;
+    cache.set(id, { at: renewed ? Date.now() : Date.now() - CACHE_TTL_MS + RETRY_MS, value });
+  });
+}
+
+/** Whatever loadWeather last found here. */
+export function weatherFor(lat: number, lon: number, date: string): DayWeather | null {
+  return cache.get(`${placeKey(lat, lon)}|${date}`)?.value ?? null;
 }
 
 /** The forecast hour closest to a "HH:mm" tee time. */
@@ -151,12 +177,7 @@ export function weatherAt(day: DayWeather | null, time: string): HourWeather | u
  * rather than average: the point is to flag rounds that clearly won't
  * finish, not to nag about ones that might just make it.
  */
-const ROUND_MINUTES: Record<number, number> = { 9: 135, 18: 255 };
-
-function toMinutes(time: string): number {
-  const [h, m] = time.split(":").map(Number);
-  return h * 60 + m;
-}
+export const ROUND_MINUTES: Record<number, number> = { 9: 135, 18: 255 };
 
 /**
  * Whether a round teeing off at this time finishes before dark, and by
@@ -186,4 +207,9 @@ export function daylight(
   // shortfall counts — otherwise every twilight tee time carries a
   // warning and the warning stops meaning anything.
   return { finishesAt, minutesSpare, short: minutesSpare < -20 };
+}
+
+/** How much the wind will cost an amateur: over 8 moves it, over 15 decides it. */
+export function windLevel(mph: number): "calm" | "breezy" | "windy" {
+  return mph >= 15 ? "windy" : mph >= 8 ? "breezy" : "calm";
 }

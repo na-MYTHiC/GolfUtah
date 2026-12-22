@@ -1,13 +1,13 @@
 {
   "name": "GolfUtah",
   "short_name": "GolfUtah",
-  "description": "Every Utah tee time worth playing, in one place",
+  "description": "Open tee times at 69 Utah golf courses, in one place",
   "start_url": "./",
   "scope": "./",
   "id": "/GolfUtah/",
   "display": "standalone",
-  "background_color": "#0d0d12",
-  "theme_color": "#0d0d12",
+  "background_color": "#17234d",
+  "theme_color": "#17234d",
   "orientation": "portrait",
   "icons": [
     {

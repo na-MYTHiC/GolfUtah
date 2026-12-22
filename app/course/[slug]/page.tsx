@@ -1,41 +1,52 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { COURSES } from "@/lib/courses.data";
+import { Screen, Waiting } from "@/app/components/frame";
 import { CourseDetail } from "./course-detail";
 
-/**
- * One page per course, pre-rendered at build time. Static export needs
- * every route known up front, which is fine — the course list is fixed
- * and small.
- */
+type Params = { params: Promise<{ slug: string }> };
+
+/** One page per course, all written out at build time. */
 export function generateStaticParams() {
   return COURSES.map((course) => ({ slug: course.slug }));
 }
 
-export default async function CoursePage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const course = COURSES.find((c) => c.slug === slug);
+  return course
+    ? {
+        title: `${course.name} tee times, GolfUtah`,
+        description: `Open tee times at ${course.name} in ${course.city}, Utah.`,
+      }
+    : {};
+}
 
-  if (!course) {
-    return (
-      <main className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <p className="text-text-2">Course not found.</p>
-      </main>
-    );
-  }
+export default async function CoursePage({ params }: Params) {
+  const { slug } = await params;
+  const course = COURSES.find((c) => c.slug === slug);
+  if (!course) notFound();
 
+  const { name, city, county, bookingUrl } = course;
   return (
-    <Suspense fallback={<p className="py-16 text-center text-sm text-text-3">Loading…</p>}>
-      <CourseDetail
-        slug={course.slug}
-        name={course.name}
-        city={course.city}
-        county={course.county}
-        bookingUrl={course.bookingUrl}
-      />
+    <Suspense
+      fallback={
+        <Screen
+          title={
+            <div className="px-12 pb-2 pt-2.5">
+              <h1 className="wide text-xl font-extrabold leading-tight">{name}</h1>
+              <p className="mt-0.5 text-sm text-on-night-2">
+                {city}, {county} County
+              </p>
+            </div>
+          }
+        >
+          <Waiting rows={2} />
+        </Screen>
+      }
+    >
+      <CourseDetail {...{ slug, name, city, county, bookingUrl }} />
     </Suspense>
   );
 }

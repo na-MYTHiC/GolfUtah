@@ -62,7 +62,7 @@ self.addEventListener('fetch', (event) => {
   // are the one thing from another host this worker keeps a copy of.
   if (url.origin !== self.location.origin && !teeTimes(url)) return;
 
-  event.respondWith(immutable(url) ? cacheFirst(request) : networkFirst(request));
+  event.respondWith(immutable(url) ? cacheFirst(request) : networkFirst(request, event));
 });
 
 /**
@@ -118,17 +118,51 @@ async function cacheFirst(request) {
   return fresh;
 }
 
-async function networkFirst(request) {
+// One bar at the first tee is worse than none: requests don't fail, they
+// hang. Past this, a kept copy is served and the network's answer is
+// stored for next time whenever it lands.
+const PATIENCE_MS = 3500;
+
+async function networkFirst(request, event) {
   const cache = await caches.open(CACHE);
-  try {
-    const fresh = await fetch(freshen(request));
+  const network = fetch(freshen(request)).then((fresh) => {
+    // A navigation can't be answered with a response that was redirected
+    // along the way (/courses to /courses/), so send the browser there.
+    if (request.mode === 'navigate' && fresh.redirected) return Response.redirect(fresh.url);
     if (fresh.ok) cache.put(request, fresh.clone());
     return fresh;
+  });
+  event.waitUntil(network.catch(() => {}));
+  const slow = new Promise((resolve) => setTimeout(resolve, PATIENCE_MS)).then(
+    // Nothing kept: keep waiting for the network after all.
+    async () => (await cache.match(request)) || (await cache.match(request, { ignoreSearch: true })) || network
+  );
+  try {
+    return await Promise.race([network, slow]);
   } catch {
-    const cached = await cache.match(request);
+    // The query is ignored because it's the day and the filters, which the
+    // page reads for itself: the same document serves every one of them.
+    // Matching it exactly meant that offline, only an address already
+    // visited letter for letter would open.
+    const cached =
+      (await cache.match(request)) || (await cache.match(request, { ignoreSearch: true }));
     if (cached) return cached;
+    if (request.mode === 'navigate') return offlinePage();
     throw new Error('offline and not cached');
   }
+}
+
+/** For a screen never opened before with no signal to open it with. */
+function offlinePage() {
+  const home = new URL('./', self.registration.scope).href;
+  return new Response(
+    `<!doctype html><meta name="viewport" content="width=device-width"><title>Offline</title>
+<body style="font:18px/1.5 system-ui;background:#17234d;color:#fff;text-align:center;padding:30vh 24px">
+<h1 style="font-size:22px">You're offline</h1>
+<p>This page hasn't been opened on this device before.</p>
+<p><a style="color:#ffc83d" href="${home}">Back to tee times</a></p>`,
+    { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+  );
 }
 
 // "Network first" was quietly not reaching the network.

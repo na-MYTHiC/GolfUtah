@@ -116,6 +116,36 @@ const store = {
 
 export const roundsStore = store;
 
+/**
+ * The booking page someone was just sent to, so the app can ask how it
+ * went when they come back. Asked once: an unanswered question isn't
+ * repeated, and the time stays under "Looked at" either way.
+ */
+const ASK_KEY = "golfutah:ask";
+
+export function askAbout(id: string) {
+  try {
+    localStorage.setItem(ASK_KEY, JSON.stringify({ id, at: Date.now() }));
+  } catch {
+    // Not asked, then.
+  }
+}
+
+export function takeQuestion(): Round | null {
+  try {
+    const raw = localStorage.getItem(ASK_KEY);
+    if (!raw) return null;
+    const { id, at } = JSON.parse(raw) as { id: string; at: number };
+    // Back within a couple of seconds is a mis-tap or a blocked popup.
+    if (Date.now() - at < 4000) return null;
+    localStorage.removeItem(ASK_KEY);
+    if (Date.now() - at > 6 * 60 * 60 * 1000) return null;
+    return store.getSnapshot().find((r) => r.id === id && !r.booked) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** A slot's stable identity, independent of how the data was rebuilt. */
 export function roundId(courseSlug: string, date: string, time: string, holes: number): string {
   return `${courseSlug}:${date}:${time}:${holes}`;

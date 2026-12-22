@@ -23,13 +23,12 @@
  * order — a slot is new for NEW_FOR_MS after it first appeared, however
  * many times the list gets drawn in between.
  *
- * Two days are kept. Today and tomorrow are what anyone actually
- * re-checks, and holding all ten would put a few thousand keys in
- * localStorage to answer a question nobody asks about next Tuesday.
+ * The four days opened most recently are kept. Holding all ten would put
+ * tens of thousands of keys in localStorage in summer.
  */
 
 const KEY = "golfutah:seen";
-const MAX_DAYS = 2;
+const MAX_DAYS = 4;
 
 /**
  * How long a slot wears the badge.
@@ -128,10 +127,12 @@ export function markSeen(date: string, keys: string[], now = Date.now()): Set<st
     }
   }
 
+  // Re-added at the end, so the order is the order they were last opened.
+  // Sorting by date instead used to keep the two furthest days, and drop
+  // today the moment it was written.
+  delete file.days[date];
   file.days[date] = next;
-
-  // Keep only the most recent days, by date, so this can't grow forever.
-  const kept = Object.keys(file.days).sort().reverse().slice(0, MAX_DAYS);
+  const kept = Object.keys(file.days).slice(-MAX_DAYS);
   file.days = Object.fromEntries(kept.map((d) => [d, file.days[d]]));
 
   try {
