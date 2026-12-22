@@ -6,8 +6,8 @@
   "scope": "./",
   "id": "/GolfUtah/",
   "display": "standalone",
-  "background_color": "#17234d",
-  "theme_color": "#17234d",
+  "background_color": "#0d0d12",
+  "theme_color": "#0d0d12",
   "orientation": "portrait",
   "icons": [
     {

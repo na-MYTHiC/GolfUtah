@@ -85,7 +85,7 @@ export function TeeTimes() {
     <Screen
       title={
         <div className="flex h-12 items-center justify-between gap-3 px-4">
-          <h1 className="wide text-xl font-extrabold">GolfUtah</h1>
+          <h1 className="wide text-xl font-extrabold">Golf<span className="text-link">Utah</span></h1>
           <p className="text-sm text-on-night-2">
             <Freshness at={file?.generatedAt} now={now} />
           </p>
@@ -148,7 +148,7 @@ export function TeeTimes() {
                         onClick={() => set({ view })}
                         className={`h-11 whitespace-nowrap px-3 ${
                           filters.view === view
-                            ? "text-ink underline decoration-sun decoration-[0.2rem] underline-offset-[0.375rem]"
+                            ? "text-ink underline decoration-accent decoration-[0.2rem] underline-offset-[0.375rem]"
                             : "text-ink-2"
                         }`}
                       >
@@ -191,7 +191,7 @@ export function TeeTimes() {
   );
 }
 
-const act = "min-h-11 rounded-lg bg-sun px-4 font-bold text-on-sun";
+const act = "min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent";
 
 export function Failed({ date }: { date: string }) {
   const [trying, setTrying] = useState(false);

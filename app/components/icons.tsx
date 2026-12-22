@@ -43,8 +43,8 @@ export function Star({ on, className = "h-6 w-6" }: { on: boolean; className?: s
     <svg aria-hidden viewBox="0 0 24 24" className={className}>
       <path
         d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8Z"
-        fill={on ? "var(--sun)" : "none"}
-        stroke={on ? "var(--on-sun)" : "currentColor"}
+        fill={on ? "var(--accent)" : "none"}
+        stroke={on ? "var(--accent)" : "currentColor"}
         strokeWidth="1.5"
         strokeLinejoin="round"
       />

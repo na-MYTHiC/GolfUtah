@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export const COLUMN = "mx-auto w-full max-w-[68rem]";
 
 /**
- * The night-blue top of a screen. The strip behind the iPhone's clock
+ * The top of a screen. The strip behind the iPhone's clock
  * stays put; the title scrolls away under it; whatever is `pinned` stops
  * just below it.
  */

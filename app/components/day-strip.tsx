@@ -60,7 +60,7 @@ export function DayStrip({
             }
             onClick={() => onPick(date)}
             className={`flex min-w-[3.25rem] flex-1 flex-col items-center rounded-xl py-1.5 leading-tight ${
-              on ? "bg-sun text-on-sun" : "text-on-night active:bg-night-2"
+              on ? "bg-accent text-on-accent" : "text-on-night active:bg-night-2"
             }`}
           >
             <span className={`text-xs font-medium ${on ? "" : "text-on-night-2"}`}>

@@ -58,7 +58,7 @@ export function TimeChip({
         <Places open={time.spots} />
       </span>
       {fresh && (
-        <span className="absolute -right-0.5 -top-1.5 rounded bg-sun px-1 text-xs font-bold text-on-sun">
+        <span className="absolute -right-0.5 -top-1.5 rounded bg-accent px-1 text-xs font-bold text-on-accent">
           New
         </span>
       )}

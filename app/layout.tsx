@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "GolfUtah",
-    // Draws the page under the clock, which is white over the night-blue
+    // Draws the page under the clock, which is white over the near-black
     // bar every screen starts with.
     statusBarStyle: "black-translucent",
   },
@@ -46,7 +46,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#17234d",
+  themeColor: "#0d0d12",
   // Fills the notch area on iPhone when launched from the home screen.
   viewportFit: "cover",
 };

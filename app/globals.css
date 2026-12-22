@@ -2,64 +2,45 @@
 @import "@fontsource-variable/archivo/wdth.css";
 
 /**
- * First light over the Wasatch: a night-blue bar at the top, a pale sky
- * behind the page, and one sun yellow that always means "chosen" or "do
- * this". Light by default because the app gets read outdoors; it follows
- * the phone into dark mode.
+ * Near-black with a crimson accent, one fixed palette on every phone.
  *
- * The bar is the same night blue in both, which is also what keeps the
- * iPhone clock readable: it's drawn in white over whatever is there.
+ * The surfaces lean very slightly blue; tinted warm they read as brown.
+ * Crimson always means "chosen" or "do this", plus prices. Warnings are
+ * amber so they can't be mistaken for it.
  */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
   /* Named so they compose into calc(), and so a test can override them. */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-  --night: #17234d;
-  --night-2: #2a3a70;
-  --on-night: #ffffff;
-  --on-night-2: #b9c5e6;
-  --sun: #ffc83d;
-  --on-sun: #131b36;
+  /* The top of each screen. */
+  --night: #0d0d12;
+  --night-2: #2a2a38;
+  --on-night: #f4f4f7;
+  --on-night-2: #a6a6b5;
 
-  --page: #eaf0f8;
-  --sheet: #ffffff;
-  --ink: #131b36;
-  --ink-2: #4c5876;
-  --chip: #dfe7f6;
-  --chip-2: #cbd7ee;
-  --line: #d6deec;
-  --link: #2443a8;
-  --alert: #a3321a;
+  --accent: #dc143c;
+  --on-accent: #ffffff;
 
-  --dawn: #ffd9a8;
-  --midday: #c4def8;
-  --dusk: #c3b2e4;
-  --bar: #2a3a70;
-  --dark: #8f9ac4;
-}
+  --page: #0d0d12;
+  --sheet: #16161f;
+  --ink: #f4f4f7;
+  --ink-2: #a6a6b5;
+  --chip: #252532;
+  --chip-2: #343445;
+  --line: #2a2a35;
+  /* Crimson lifted until it's readable as text. */
+  --link: #ff5c7c;
+  --alert: #ffb454;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --night: #17234d;
-    --page: #0b1022;
-    --sheet: #141b35;
-    --ink: #f1f4fc;
-    --ink-2: #a9b4d0;
-    --chip: #222e58;
-    --chip-2: #2f3d70;
-    --line: #28345c;
-    --link: #a9bcff;
-    --alert: #ffa088;
-
-    --dawn: #5a4335;
-    --midday: #23406b;
-    --dusk: #42346b;
-    --bar: #c4d2f7;
-    --dark: #0d1430;
-  }
+  /* The day ribbon's sky, and the bars across it. */
+  --dawn: #54382f;
+  --midday: #2b3040;
+  --dusk: #3d2744;
+  --dark: #0d0d12;
+  --bar: #f0325a;
 }
 
 @theme inline {
@@ -67,8 +48,8 @@
   --color-night-2: var(--night-2);
   --color-on-night: var(--on-night);
   --color-on-night-2: var(--on-night-2);
-  --color-sun: var(--sun);
-  --color-on-sun: var(--on-sun);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-page: var(--page);
   --color-sheet: var(--sheet);
   --color-ink: var(--ink);
@@ -105,7 +86,7 @@ summary {
   outline-offset: 2px;
 }
 .on-night :focus-visible {
-  outline-color: var(--sun);
+  outline-color: var(--accent);
 }
 
 /* Archivo's width axis does the work a second typeface would: narrow for

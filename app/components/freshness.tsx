@@ -52,5 +52,5 @@ export function Freshness({
       : clockTime(at);
   if (!online) return <>Offline, times from {when}</>;
   if (live) return <>Live, {when}</>;
-  return old ? <span className="font-semibold text-sun">Old times, from {when}</span> : <>Updated {when}</>;
+  return old ? <span className="font-semibold text-alert">Old times, from {when}</span> : <>Updated {when}</>;
 }

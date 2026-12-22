@@ -36,7 +36,7 @@ export function BookedQuestion() {
   return (
     <div
       role="status"
-      className="on-night fixed inset-x-3 z-40 mx-auto max-w-md rounded-2xl bg-night p-4 text-on-night"
+      className="on-night fixed inset-x-3 z-40 mx-auto max-w-md rounded-2xl border border-chip-2 bg-chip p-4 text-ink"
       style={{ bottom: "calc(4.25rem + var(--safe-bottom))" }}
     >
       <p className="font-semibold">
@@ -49,14 +49,14 @@ export function BookedQuestion() {
             roundsStore.setBooked(round.id, true);
             setRound(null);
           }}
-          className={`${answer} bg-sun text-on-sun`}
+          className={`${answer} bg-accent text-on-accent`}
         >
           Yes, add it
         </button>
         <button
           type="button"
           onClick={() => setRound(null)}
-          className={`${answer} bg-night-2 text-on-night`}
+          className={`${answer} bg-chip-2 text-ink`}
         >
           No
         </button>

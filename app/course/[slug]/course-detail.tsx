@@ -264,7 +264,7 @@ export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSee
                       onClick={() =>
                         set({ players: 1, holes: null, from: null, to: null, maxPrice: null })
                       }
-                      className="min-h-11 rounded-lg bg-sun px-4 font-bold text-on-sun"
+                      className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent"
                     >
                       Show all times
                     </button>

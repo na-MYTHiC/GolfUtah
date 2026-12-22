@@ -63,7 +63,7 @@ export function Rounds() {
                 e.preventDefault();
                 router.push(`/${lastSearch()}`);
               }}
-              className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-sun px-4 font-bold text-on-sun"
+              className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 font-bold text-on-accent"
             >
               Find a tee time
             </Link>
@@ -133,7 +133,7 @@ function RoundSheet({
         aria-pressed={round.booked}
         onClick={() => roundsStore.setBooked(round.id, !round.booked)}
         className={`mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg font-bold ${
-          round.booked ? "bg-chip text-ink" : "bg-sun text-on-sun"
+          round.booked ? "bg-chip text-ink" : "bg-accent text-on-accent"
         }`}
       >
         {round.booked && <Icon name="check" />}

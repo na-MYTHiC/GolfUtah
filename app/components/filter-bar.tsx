@@ -73,7 +73,7 @@ export function FilterBar({
               aria-label={n === 1 ? "1 player" : `${n} players`}
               onClick={() => set({ players: n })}
               className={`flex h-11 min-w-9 flex-1 items-center justify-center rounded-lg font-semibold ${
-                !on ? "text-ink-2" : n > 1 ? "bg-sun text-on-sun" : "bg-sheet ring-2 ring-inset ring-chip"
+                !on ? "text-ink-2" : n > 1 ? "bg-accent text-on-accent" : "bg-sheet ring-2 ring-inset ring-chip"
               }`}
             >
               {n}
@@ -87,7 +87,7 @@ export function FilterBar({
         <button
           type="button"
           onClick={() => setOpen("where")}
-          className={`${control} min-w-0 flex-1 ${placed ? "bg-sun text-on-sun" : "bg-chip"}`}
+          className={`${control} min-w-0 flex-1 ${placed ? "bg-accent text-on-accent" : "bg-chip"}`}
         >
           {!placed && <Icon name="pin" className="h-4 w-4" />}
           <span className="narrow truncate">{whereLabel(filters, where.origin)}</span>
@@ -98,7 +98,7 @@ export function FilterBar({
         type="button"
         onClick={() => setOpen("more")}
         className={`${control} ${where ? "max-w-[6.5rem]" : ""} shrink-0 ${
-          extras.length ? "bg-sun text-on-sun" : "bg-chip"
+          extras.length ? "bg-accent text-on-accent" : "bg-chip"
         }`}
       >
         <span className="narrow truncate">
@@ -129,7 +129,7 @@ export function FilterBar({
               <button
                 type="button"
                 onClick={close}
-                className="min-h-12 flex-1 rounded-lg bg-sun font-bold text-on-sun"
+                className="min-h-12 flex-1 rounded-lg bg-accent font-bold text-on-accent"
               >
                 {matching}
               </button>

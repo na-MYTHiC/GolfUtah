@@ -129,7 +129,7 @@ export function SlotSheet({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => book(slot)}
-                className="mt-3 flex min-h-12 items-center justify-center gap-1.5 rounded-lg bg-sun px-4 font-bold text-on-sun active:opacity-80"
+                className="mt-3 flex min-h-12 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 font-bold text-on-accent active:opacity-80"
               >
                 Book {slot.holes} holes
                 <Icon name="out" className="h-4 w-4" />

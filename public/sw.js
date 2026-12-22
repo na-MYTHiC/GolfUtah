@@ -157,10 +157,10 @@ function offlinePage() {
   const home = new URL('./', self.registration.scope).href;
   return new Response(
     `<!doctype html><meta name="viewport" content="width=device-width"><title>Offline</title>
-<body style="font:18px/1.5 system-ui;background:#17234d;color:#fff;text-align:center;padding:30vh 24px">
+<body style="font:18px/1.5 system-ui;background:#0d0d12;color:#fff;text-align:center;padding:30vh 24px">
 <h1 style="font-size:22px">You're offline</h1>
 <p>This page hasn't been opened on this device before.</p>
-<p><a style="color:#ffc83d" href="${home}">Back to tee times</a></p>`,
+<p><a style="color:#ff5c7c" href="${home}">Back to tee times</a></p>`,
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
   );
 }

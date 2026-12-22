@@ -100,7 +100,7 @@ export function Choices<T extends string | number>({
             aria-pressed={o.value === value}
             onClick={() => onChange(o.value)}
             className={`min-h-11 rounded-lg px-4 text-[0.9375rem] font-medium ${
-              o.value === value ? "bg-sun text-on-sun" : "bg-chip text-ink active:bg-chip-2"
+              o.value === value ? "bg-accent text-on-accent" : "bg-chip text-ink active:bg-chip-2"
             }`}
           >
             {o.label}

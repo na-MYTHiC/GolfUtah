@@ -75,7 +75,7 @@ export function WhereSheet({
         <button
           type="button"
           onClick={onClose}
-          className="min-h-12 w-full rounded-lg bg-sun font-bold text-on-sun"
+          className="min-h-12 w-full rounded-lg bg-accent font-bold text-on-accent"
         >
           {matching}
         </button>
@@ -183,7 +183,7 @@ export function WhereSheet({
               type="button"
               aria-pressed={on}
               onClick={() => set({ region: r.id, county: "", radius: null, q: "" })}
-              className={`${row} ${on ? "bg-sun text-on-sun" : "active:bg-chip"}`}
+              className={`${row} ${on ? "bg-accent text-on-accent" : "active:bg-chip"}`}
             >
               {r.name}
               {on && <Icon name="check" />}

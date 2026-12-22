@@ -138,7 +138,7 @@ export function DayRibbon({
                 onClick={() => onChange(on ? { from: null, to: null } : { from: p.from, to: p.to })}
                 className="flex h-11 items-center px-1 text-sm font-medium"
               >
-                <span className={`rounded-md px-2 py-1 ${on ? "bg-sun text-on-sun" : "text-link"}`}>
+                <span className={`rounded-md px-2 py-1 ${on ? "bg-accent text-on-accent" : "text-link"}`}>
                   {p.label}
                 </span>
               </button>

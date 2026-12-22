@@ -50,7 +50,7 @@ export function Tabs() {
                     }
                   }}
                   className={`flex h-14 border-t-[0.2rem] flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
-                    here ? "border-sun text-ink" : "border-transparent text-ink-2"
+                    here ? "border-accent text-ink" : "border-transparent text-ink-2"
                   }`}
                 >
                   <Icon name={tab.icon} />

@@ -69,7 +69,7 @@ const CourseRow = memo(function CourseRow({
           </span>
           {low !== Infinity && (
             <span className="shrink-0 text-right text-sm text-ink-2">
-              from <span className="text-lg font-bold text-ink">{formatPrice(low)}</span>
+              from <span className="text-lg font-bold text-link">{formatPrice(low)}</span>
             </span>
           )}
         </Link>
@@ -222,7 +222,7 @@ export function TimeList({
                     <span className="flex items-center gap-1.5">
                       <span className="truncate font-medium">{course.name}</span>
                       {isFresh(fresh, course.slug, t) && (
-                        <span className="rounded bg-sun px-1 text-xs font-bold text-on-sun">New</span>
+                        <span className="rounded bg-accent px-1 text-xs font-bold text-on-accent">New</span>
                       )}
                     </span>
                     <span className="block truncate text-sm text-ink-2">
