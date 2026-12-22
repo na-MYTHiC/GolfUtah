@@ -1,7 +1,7 @@
 name: Keep tee times fresh
 
 # GitHub's scheduler is the app's refresh rate, and it stopped keeping
-# time. deploy.yml asks for a run every 5 minutes; measured on 14-15 Oct
+# time. the data workflow asks for a run every 5 minutes; measured on 14-15 Oct
 # 2026, GitHub delivered one every two to five hours, and none at all for
 # four hours overnight:
 #
@@ -12,20 +12,20 @@ name: Keep tee times fresh
 # runs are best-effort and this one was being dropped.
 #
 # So this is a loop that doesn't depend on the scheduler. Each run waits,
-# starts a deploy, then starts the next run of itself:
+# starts a data refresh, then starts the next run of itself:
 #
-#   wait (10 min) -> dispatch deploy.yml -> dispatch refresh.yml -> wait ...
+#   wait (10 min) -> dispatch data.yml -> dispatch refresh.yml -> wait ...
 #
 # THE WAIT HOLDS NO RUNNER. It's the wait timer on the `refresh-wait`
 # environment, which GitHub enforces before the job is given a machine —
 # a sleep step would keep a runner busy around the clock to do nothing.
-# The deploy runs alongside the next wait, so a cycle is the timer plus a
+# The refresh runs alongside the next wait, so a cycle is the timer plus a
 # few seconds.
 #
 # The timer lives in the repository's settings, not in this file:
 # Settings -> Environments -> refresh-wait -> Wait timer. Until one of at
 # least 5 minutes is set, every run refreshes once and stops rather than
-# chaining. Without a timer this would deploy back-to-back, nonstop, and
+# chaining. Without a timer this would refresh back-to-back, nonstop, and
 # Chronogolf would refuse most of it.
 #
 # Starting and restarting: a push to main starts a fresh chain, and so does
@@ -68,15 +68,14 @@ jobs:
           echo "minutes=$minutes" >> "$GITHUB_OUTPUT"
           echo "waited ${minutes} min since ${created}"
 
-      # Deploy first. Dispatching the next run of this workflow cancels
+      # Refresh first. Dispatching the next run of this workflow cancels
       # this one through the concurrency group, so anything after that
       # dispatch might not happen.
       #
-      # Skipped on a push with no timer: the push already started its own
-      # deploy, and a second one right behind it would only cancel it.
-      - name: Refresh the site
+      # Skipped on a push with no timer: the push starts its own refresh.
+      - name: Refresh the tee times
         if: github.event_name != 'push' || fromJSON(steps.timer.outputs.minutes) >= 5
-        run: gh workflow run deploy.yml --ref main
+        run: gh workflow run data.yml --ref main
 
       - name: Schedule the next refresh
         if: fromJSON(steps.timer.outputs.minutes) >= 5
@@ -85,4 +84,4 @@ jobs:
       - name: Not chaining
         if: fromJSON(steps.timer.outputs.minutes) < 5
         run: |
-          echo "::warning title=Refresh loop is off::Set a wait timer of 10 minutes on the refresh-wait environment (Settings -> Environments -> refresh-wait). Without one, refreshing again immediately would run deploys back to back."
+          echo "::warning title=Refresh loop is off::Set a wait timer of 10 minutes on the refresh-wait environment (Settings -> Environments -> refresh-wait). Without one, refreshing again immediately would run them back to back."

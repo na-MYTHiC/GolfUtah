@@ -58,7 +58,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return; // weather, course sites
+  // Weather and course sites go straight to the network. The tee times
+  // are the one thing from another host this worker keeps a copy of.
+  if (url.origin !== self.location.origin && !teeTimes(url)) return;
 
   event.respondWith(immutable(url) ? cacheFirst(request) : networkFirst(request));
 });
@@ -81,6 +83,18 @@ self.addEventListener('fetch', (event) => {
  */
 function immutable(url) {
   return url.pathname.includes('/_next/static/');
+}
+
+/**
+ * The published tee times, which live on the repository's `data` branch
+ * rather than on this site. Network-first like everything else that goes
+ * stale; the kept copy is for a phone with no signal.
+ */
+function teeTimes(url) {
+  return (
+    url.hostname === 'raw.githubusercontent.com' &&
+    /^\/[^/]+\/GolfUtah\/data\/[\w-]+\.json$/i.test(url.pathname)
+  );
 }
 
 /**

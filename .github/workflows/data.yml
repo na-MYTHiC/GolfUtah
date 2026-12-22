@@ -1,0 +1,111 @@
+name: Refresh tee times
+
+# Fetches every course's tee sheet and publishes it to the `data` branch,
+# which is where the app reads tee times from (lib/static-data.ts). The
+# site itself is deployed by deploy.yml, and only when its code changes.
+#
+# WHY THESE ARE SEPARATE. Until December 2026 one workflow did both: fetch,
+# rebuild the site, redeploy it, about 140 times a day. GitHub Pages files
+# a deployment under its commit, and since only the data was changing,
+# every one was the same commit. After roughly 3,600 of them Pages stopped
+# publishing: deploys reported success and the live site kept its old
+# files. From 14 to 21 Dec 2026, 855 of 947 never went live, and the times
+# on screen were up to 22 hours old. A push to a branch has no such limit.
+#
+# Started every ten minutes or so by refresh.yml. The cron is a backstop;
+# GitHub delivers it hours late, when it does at all.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['lib/adapters/**', 'lib/courses.data.ts', 'scripts/build-data.ts', '.github/workflows/data.yml']
+  schedule:
+    - cron: '37 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  # One at a time, and let it finish: a cancelled run publishes nothing.
+  group: golfutah-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      # node_modules itself, so an ordinary run installs nothing.
+      - uses: actions/cache@v4
+        id: modules
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node20-${{ hashFiles('package-lock.json', 'prisma/schema.prisma') }}
+
+      - run: npm ci && npx prisma generate
+        if: steps.modules.outputs.cache-hit != 'true'
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      # What's published now. Courses this run can't reach keep these
+      # times, and ratings are carried forward from here rather than paid
+      # for again. With no branch yet, the live site is the last copy.
+      - name: Get the published data
+        id: previous
+        run: |
+          mkdir -p /tmp/previous
+          if git fetch --depth 1 origin data 2>/dev/null; then
+            git archive FETCH_HEAD | tar -x -C /tmp/previous
+            echo "from=/tmp/previous" >> "$GITHUB_OUTPUT"
+          else
+            echo "from=https://${GITHUB_REPOSITORY_OWNER}.github.io/${{ github.event.repository.name }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      # --budget stops new fetches after 150s and publishes what it has.
+      - name: Fetch tee times
+        env:
+          GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
+        run: >
+          npx tsx scripts/build-data.ts --days 10 --fresh 0-9 --budget 150
+          --reuse "${{ steps.previous.outputs.from }}"
+
+      # Never replace good data with nothing.
+      - name: Check there is something to publish
+        run: |
+          jq -e '.dates | length == 10' public/data/index.json
+          slots=$(cat public/data/20*.json | jq -s '[.[].courses[].slots | length] | add')
+          echo "$slots tee times"
+          test "$slots" -gt 0
+
+      # One commit with no parent, replaced each time, so the branch never
+      # grows a history. Pushes made with this token start no workflows.
+      - name: Publish to the data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd public/data
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Tee times $(jq -r .generatedAt index.json)"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+
+      # What a phone gets, not what was pushed. The host caches for five
+      # minutes, so this usually sees the previous run's file; the point
+      # is to go red if it is ever stuck, as Pages was.
+      - name: Check phones are getting recent times
+        run: |
+          got=$(curl -fsS "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/index.json" | jq -r .generatedAt)
+          age=$(( ( $(date +%s) - $(date -d "$got" +%s) ) / 60 ))
+          echo "served copy is ${age} min old ($got)"
+          if [ "$age" -gt 45 ] && [ "${{ steps.previous.outputs.from }}" = /tmp/previous ]; then
+            echo "::warning title=Tee times are behind::The served copy is ${age} minutes old. Expected once after a gap in refreshes; a problem if it repeats."
+          fi

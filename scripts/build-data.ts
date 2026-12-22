@@ -38,10 +38,10 @@
  *
  * Usage:
  *   npx tsx scripts/build-data.ts [--days 10] [--fresh 0-2] [--near 10]
- *                                 [--reuse https://user.github.io/repo]
+ *                                 [--reuse https://user.github.io/repo | ./dir]
  *                                 [--budget 240] [--out public/data]
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { COURSES } from "../lib/courses.data";
 import { getAdapter } from "../lib/adapters";
 import { pacingReport } from "../lib/adapters/http";
@@ -795,18 +795,31 @@ async function fetchAll(
 }
 
 /**
+ * One already-published file, from a site URL or from a local directory.
+ *
+ * The directory form is what data.yml uses: it checks out the `data`
+ * branch and reads that. Reading the branch directly means a run always
+ * builds on the last thing published, with no CDN cache in between.
+ */
+async function readPublished(base: string, file: string): Promise<unknown> {
+  if (!/^https?:/.test(base)) {
+    return JSON.parse(readFileSync(`${base.replace(/\/$/, "")}/${file}`, "utf8"));
+  }
+  const resp = await fetch(`${base.replace(/\/$/, "")}/data/${file}`, {
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.json();
+}
+
+/**
  * The day as already published, when it's recent enough to stand. Days
  * this far out barely change, and not refetching them is what lets the
  * near days refresh often.
  */
 async function reuseDay(baseUrl: string, date: string): Promise<DayFile | null> {
   try {
-    const resp = await fetch(`${baseUrl.replace(/\/$/, "")}/data/${date}.json`, {
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!resp.ok) return null;
-
-    const file = (await resp.json()) as DayFile;
+    const file = (await readPublished(baseUrl, `${date}.json`)) as DayFile;
     const age = Date.now() - new Date(file.generatedAt).getTime();
     if (!Number.isFinite(age) || age > MAX_REUSE_AGE_MS) return null;
     if (!Array.isArray(file.courses) || file.courses.length === 0) return null;
@@ -826,12 +839,7 @@ interface CourseInfoFile {
 /** The published ratings and reviews, when they're recent enough to stand. */
 async function reuseCourseInfo(baseUrl: string): Promise<CourseInfoFile | null> {
   try {
-    const resp = await fetch(`${baseUrl.replace(/\/$/, "")}/data/courses.json`, {
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!resp.ok) return null;
-
-    const file = (await resp.json()) as CourseInfoFile;
+    const file = (await readPublished(baseUrl, "courses.json")) as CourseInfoFile;
     if (!file?.courses || Object.keys(file.courses).length === 0) return null;
 
     const age = Date.now() - new Date(file.generatedAt).getTime();

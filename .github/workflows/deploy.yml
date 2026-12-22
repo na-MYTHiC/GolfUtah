@@ -1,70 +1,9 @@
 name: Build and deploy GolfUtah
 
-# GitHub Pages can't run a server, so tee times are fetched here and baked
-# into the site. That makes the schedule the app's refresh rate: whatever
-# cadence this runs at is how stale the data can be.
-#
-# Five minutes is the floor, not a choice: GitHub won't schedule a
-# workflow more often than that. So "as fresh as possible" means making
-# every 5-minute tick actually land, and spending it on the days that
-# move.
-#
-# HOW OFTEN THIS ACTUALLY RUNS, measured rather than requested. Over 29
-# consecutive scheduled runs:
-#
-#   min gap 16 min | median 28 | mean 32 | max 101
-#   about 1.9 runs an hour, against the 12 this cron asks for
-#
-# That is GitHub throttling a shared scheduler on free runners, and
-# nothing here can change it. Every freshness claim about this app is
-# downstream of that number, so it is worth re-measuring before believing
-# any of them.
-#
-# Two consequences:
-#
-# The cron avoids :00. GitHub's own guidance is that the start of the
-# hour is its most congested minute, and '*/5' lands on it. Offsetting
-# costs nothing and can only help.
-#
-# And a run refreshes every day for every platform that allows it. Day
-# tiering was a sensible response to twelve ticks an hour; at two it just
-# leaves days stale for no reason, because each run has budget to spare.
-# Only Chronogolf still rotates through bands, because its limit is real
-# and has nothing to do with how often the cron fires — it refuses after
-# roughly 57 requests, three days across its nineteen courses. Which band
-# it takes is chosen by staleness, in build-data.ts.
-#
-# Concurrency is capped per platform and scaled to how many courses that
-# platform serves (see build-data.ts). Every course is still asked
-# exactly once per day per run; the cap only governs how many different
-# courses are in flight against one shared host at a time.
-#
-# Where a run's time goes, measured rather than guessed:
-#
-#   npm ci + prisma generate   ~40s cold, ~0 on a node_modules cache hit
-#   fetch, 4-day tick          ~11s
-#   fetch, 10-day tick         ~30s   (was ~60s before the concurrency
-#                                      split — one platform, ForeUp,
-#                                      was the whole critical path)
-#   next build                 19s cold, 6.7s on a .next/cache hit
-#
-# which leaves the 5-minute window mostly spent on Pages' own deploy.
-#
-# NOTE: GitHub's scheduled runs are best-effort and get delayed under
-# load, especially on free runners. A 5-minute cron does not reliably
-# deliver every 5 minutes; treat it as an upper bound.
-#
-# And in October 2026 it stopped delivering at all for hours at a time:
-# one run every two to five hours. The cron below is now only a backstop.
-# The refresh rate is set by refresh.yml, which dispatches this workflow
-# on a loop that doesn't depend on GitHub's scheduler.
-#
-# Free on public repositories: GitHub doesn't bill Actions minutes for
-# them, and Pages is only free for public repos too.
+# Deploys the app when its code changes. Tee times are published by
+# data.yml and read from the `data` branch, so they don't need this; see
+# the note there for why the two were separated.
 on:
-  schedule:
-    # Every 5 minutes, offset off the hour boundary. See the note above.
-    - cron: '2,7,12,17,22,27,32,37,42,47,52,57 * * * *'
   push:
     branches: [main]
   workflow_dispatch:
@@ -75,20 +14,15 @@ permissions:
   id-token: write
 
 concurrency:
-  # Never let a slow run overlap the next tick and deploy out of order.
   group: golfutah-deploy
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      generated: ${{ steps.stamp.outputs.generated }}
-    # Well under the 5-minute cadence. A run that somehow exceeds this
-    # should die rather than sit in the way of the next one — with
-    # cancel-in-progress, a job that overruns its window is a job that
-    # stops anything from ever deploying.
     timeout-minutes: 8
+    outputs:
+      version: ${{ steps.stamp.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -97,36 +31,18 @@ jobs:
           node-version: '20'
           cache: npm
 
-      # node_modules itself, not just npm's download cache. `npm ci`
-      # deletes and re-extracts ~850MB every run, and `prisma generate`
-      # writes its client into node_modules/.prisma — so caching the
-      # directory skips both. The key covers the lockfile and the Prisma
-      # schema, the only two things that can invalidate it.
       - uses: actions/cache@v4
         id: modules
         with:
           path: node_modules
           key: modules-${{ runner.os }}-node20-${{ hashFiles('package-lock.json', 'prisma/schema.prisma') }}
 
-      # Playwright is a dependency for the local discovery scripts and is
-      # never run in CI. Without this, npm ci downloads ~300MB of browsers
-      # on every one of the ~288 runs a day — which is most of what stood
-      # between a run and finishing inside its 5-minute window.
-      - run: npm ci
+      # Playwright is only for the local scripts; skip its ~300MB of browsers.
+      - run: npm ci && npx prisma generate
         if: steps.modules.outputs.cache-hit != 'true'
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
-      # Prisma's client is imported for its types even though the static
-      # build never touches a database. ~10s, and its output lands inside
-      # node_modules, so a cache hit has already done it.
-      - run: npx prisma generate
-        if: steps.modules.outputs.cache-hit != 'true'
-
-      # Next's build cache. Measured on this project: 19s cold, 6.7s warm.
-      # Keyed on the source so a code change rebuilds properly, with
-      # prefix restores so a data-only run — which is ~287 of the 288 runs
-      # a day — still starts warm.
       - uses: actions/cache@v4
         with:
           path: .next/cache
@@ -135,80 +51,27 @@ jobs:
             next-${{ hashFiles('package-lock.json') }}-
             next-
 
-      # Which day ranges this tick owes a refresh. Days 1-4 most runs;
-      # days 5-7 on the quarter hours; days 8-10 on the half hours. A push
-      # or a manual run refreshes everything, so a deploy always starts
-      # from a complete site.
-      #
-      # ONE BAND PER RUN, CHOSEN BY STALENESS — see pickBand in
-      # build-data.ts. Two things had to change here, and the second one
-      # is why this step no longer decides anything.
-      #
-      # The bands used to be cumulative: a half-hour tick fetched 0-3,
-      # then 4-6, then 7-9, in one run. Chronogolf refuses after roughly
-      # 57 requests per window — 19 courses, three days' worth — so the
-      # near days spent the budget before the far ones were reached, and
-      # days 8-10 were never fetched successfully on any tick for as long
-      # as the tiering existed. Not stale: empty.
-      #
-      # Making them exclusive by minute-of-hour fixed that on paper and
-      # would have been worse in practice, because THE 5-MINUTE CRON DOES
-      # NOT FIRE EVERY 5 MINUTES. Measured over sixteen consecutive
-      # scheduled runs, GitHub fired this workflow every 11 to 26
-      # minutes, averaging about 18. Of those sixteen, one landed on
-      # minute 0 and one on minute 15 — so `MINUTE % 30 == 0` is close to
-      # never, and the far bands would have gone hours without a refresh
-      # while the schedule looked healthy.
-      #
-      # So the run picks its own band from the age of what's actually
-      # published: whichever is furthest past its target (5 min for the
-      # near days, 15 and 30 for the far ones) wins. A band that gets
-      # skipped becomes more overdue and wins the next tick, whenever
-      # that happens to arrive. A push still refreshes everything, so a
-      # deploy starts from a complete site.
-      - name: Decide freshness tier
-        id: tier
-        run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then
-            echo "fresh=0-9" >> "$GITHUB_OUTPUT"
-          else
-            echo "fresh=auto" >> "$GITHUB_OUTPUT"
-          fi
+      - run: npm test
 
-      - name: Fetch tee times
-        env:
-          # Optional — ratings are omitted when this isn't set.
-          GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
-        # --reuse points at the live site so days this run isn't
-        # refetching are carried over rather than lost. Each deploy
-        # replaces the whole site, so without it a partial run would
-        # publish a site missing seven days of data.
-        # --budget stops it starting new fetches after 150s and publishes
-        # what it has. A healthy ten-day tick fetches in ~30s, so this
-        # only ever bites when a platform is in trouble — and when one is,
-        # a site missing a few courses beats a job that hits the timeout
-        # and deploys nothing at all.
-        run: >
-          npx tsx scripts/build-data.ts
-          --days 10
-          --fresh ${{ steps.tier.outputs.fresh }}
-          --budget 150
-          --reuse https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+      # The site's own copy of the tee times, for when the branch can't be
+      # read. Missing only before data.yml has ever run.
+      - name: Include the latest tee times as a fallback
+        run: |
+          mkdir -p public/data
+          if git fetch --depth 1 origin data; then git archive FETCH_HEAD | tar -x -C public/data; fi
 
       - name: Build static site
         env:
           # Pages serves from /<repo>/, so assets need that prefix.
           BASE_PATH: /${{ github.event.repository.name }}
-        # `npm run build`, not `npx next build`: the build also stamps the
-        # app version into out/sw.js, and without that the service worker
-        # is byte-identical every deploy, so a browser never sees a new
-        # one and an already-open app never updates.
+          NEXT_PUBLIC_DATA_URL: https://raw.githubusercontent.com/${{ github.repository }}/data
+        # `npm run build`, not `npx next build`: it also stamps the version
+        # into out/sw.js, which is how an installed app notices an update.
         run: npm run build
 
-      # What the deploy job checks the live site against.
-      - name: Note this run's data stamp
+      - name: Note this version
         id: stamp
-        run: echo "generated=$(jq -r .generatedAt out/data/index.json)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(grep -oE 'golfutah-v[0-9.]+' out/sw.js | head -1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/configure-pages@v5
 
@@ -226,21 +89,17 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
-      # "Reported success!" is not the same as the site serving it.
-      # Measured 16 Nov 2026: at 22:28 the live data was stamped 18:03,
-      # four and a half hours old, while every deploy in between reported
-      # success. Nothing failed, so nothing said so. This asks the live
-      # site for the stamp this run published and fails the run if it
-      # never appears, so a stuck site shows up as a red run.
-      - name: Check the site is serving this run's data
+      # Pages can report success and go on serving the old site, so ask it.
+      - name: Check the site is serving this version
         env:
-          EXPECTED: ${{ needs.build.outputs.generated }}
+          EXPECTED: ${{ needs.build.outputs.version }}
           URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           for attempt in $(seq 1 12); do
-            got=$(curl -fsS -H 'cache-control: no-cache' "${URL}data/index.json?t=$(date +%s%N)" | jq -r .generatedAt || true)
-            if [ "$got" = "$EXPECTED" ]; then echo "live after ${attempt} check(s): $got"; exit 0; fi
+            if curl -fsS "${URL}sw.js?t=$(date +%s%N)" | grep -qF "'${EXPECTED}'"; then
+              echo "live after ${attempt} check(s): $EXPECTED"; exit 0
+            fi
             sleep 10
           done
-          echo "::error title=Site not updated::Deployed data stamped $EXPECTED, but the live site still serves $got"
+          echo "::error title=Site not updated::Deployed $EXPECTED, but the live site is still serving an older version"
           exit 1

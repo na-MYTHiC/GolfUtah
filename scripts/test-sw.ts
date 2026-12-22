@@ -99,6 +99,28 @@ check(
   !served("/GolfUtah/data/2026-08-24.json?x=/_next/static/")
 );
 
+// Tee times come from another host, and are the only thing from one that
+// the worker may handle. Missing them loses offline tee times; matching
+// too much would put it between the app and somebody else's API.
+const teeTimes = (() => {
+  const source = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  const match = /function teeTimes\(url\) \{[\s\S]*?\n\}/.exec(source);
+  if (!match) throw new Error("could not find teeTimes() in public/sw.js");
+  return new Function(`${match[0]}; return teeTimes;`)() as (url: URL) => boolean;
+})();
+const raw = "https://raw.githubusercontent.com/na-MYTHiC/GolfUtah";
+for (const file of ["index.json", "2026-12-22.json", "courses.json"]) {
+  check(`kept for offline: ${file}`, teeTimes(new URL(`${raw}/data/${file}`)));
+  check(`but never cache-first: ${file}`, !immutable(new URL(`${raw}/data/${file}`)));
+}
+for (const other of [
+  "https://api.open-meteo.com/v1/forecast",
+  `${raw}/main/package.json`,
+  "https://raw.githubusercontent.com/someone/else/data/index.json",
+]) {
+  check(`left alone: ${other}`, !teeTimes(new URL(other)));
+}
+
 console.log("");
 if (failures) {
   console.error(`${failures} check(s) failed.`);

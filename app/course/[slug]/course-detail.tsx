@@ -73,7 +73,7 @@ export function CourseDetail({
       // with their thumb over the booking button, so it should reflect
       // the latest published data rather than whatever the service worker
       // happens to be holding.
-      const day = await loadDay(date, true);
+      const day = await loadDay(date);
       if (cancelled) return;
 
       const match = day?.courses.find((c) => c.slug === slug) ?? null;
