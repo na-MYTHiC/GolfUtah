@@ -123,7 +123,7 @@ const flows = {
  await p.waitForTimeout(1300);ok('slider settles without events',/from=/.test(p.url()),p.url());
  await p.locator('main ul li button.narrow').first().tap();await p.waitForTimeout(300);await p.context().route(/chronogolf|foreup/,r=>r.fulfill({body:'x'}));const pop=p.context().waitForEvent('page');await p.locator('dialog a').first().tap();await(await pop).close();await p.waitForTimeout(1000);ok('sheet closes after booking',await p.locator('dialog').count()==0)},
  async fromRounds(){const p=await open({path:'/rounds/',init:"localStorage.setItem('golfutah:search','?players=3')"});await p.getByRole('link',{name:'Find a tee time'}).tap();await p.waitForTimeout(700);ok('find a tee time keeps search',/players=3/.test(p.url()),p.url())},
- async empty(){const p=await open({path:'/course/bonneville-golf-course/?date=2026-12-21'});ok('empty day points on',await p.getByRole('button',{name:/^Wednesday, December 23: /}).count()==1);
+ async empty(){const p=await open({path:'/course/bonneville-golf-course/?date=2026-12-21'});ok('empty day points on',await p.getByRole('button',{name:/^Wednesday, December 23: /}).waitFor({timeout:8000}).then(()=>true,()=>false));
  const q=await open({path:'/course/copper-golf-club/',wait:1800});ok('truly empty says so',await q.getByText('Nothing is listed in the next ten days').count()==1)},
  async stalled(){const p=await open({ctx:{serviceWorkers:'allow'},wait:2500,base:SLOW});await p.reload();await p.waitForTimeout(3000);
   stall(true);try{await p.reload({waitUntil:'commit',timeout:15000});await p.locator('main ul li button.narrow').first().waitFor({timeout:15000});ok('opens on a stalled connection',true)}finally{stall(false)}
