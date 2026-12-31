@@ -1,0 +1,127 @@
+# GolfUtah handoff
+
+Written 31 December 2026, at version v102. The code is the authority; this
+is what the code can't tell you.
+
+- Live app: https://na-mythic.github.io/GolfUtah/
+- Repository: `na-MYTHiC/GolfUtah` (public; Pages and Actions are free only
+  because it is)
+
+## Where it stands
+
+Working and live. 69 courses: 35 ForeUp, 18 Chronogolf, 11 MemberSports, 4
+TeeItUp, 1 GolfPay. Tee times refresh about every ten minutes, for ten days
+ahead. In winter only a handful of courses list anything; that's normal, not
+a fault.
+
+Recent history:
+
+| Version | What changed |
+|---|---|
+| v95 | Tee times published on their own instead of by redeploying the site |
+| v100 | Front end rebuilt from scratch |
+| v101 | Back to near-black and crimson |
+| v102 | Text size moved from the page footer to an "Aa" button |
+
+## How it works
+
+```
+refresh.yml --about every 10 min--> data.yml --> `data` branch (JSON)
+                                                      |
+push to main --> deploy.yml --> GitHub Pages (app) ---+--> the phone
+```
+
+- **data.yml** runs `scripts/build-data.ts`, which asks every booking system
+  through `lib/adapters/`, then force-pushes one commit of JSON to `data`.
+  The app reads it from raw.githubusercontent.com, which caches 5 minutes.
+- **refresh.yml** is the clock. It waits in the `refresh-wait` environment
+  and then starts data.yml and itself again. That ten-minute wait is a
+  repository setting (Settings, Environments, `refresh-wait`). Leave it on:
+  without it the loop stops, and only the hourly schedule is left. Seeing
+  many "cancelled" refresh runs is normal.
+- **deploy.yml** runs only for code. It tests, builds, deploys, and then
+  checks that the live site serves the new version. It also bundles the
+  latest tee times as a fallback for when the data branch can't be read.
+- MemberSports and TeeItUp allow browsers to ask them directly, so their
+  course pages check live (`lib/live.ts`). The other three can't.
+
+There is no server, no accounts and no database in use. The Prisma and
+Postgres code is left from an earlier idea.
+
+### The front end
+
+| Where | What |
+|---|---|
+| `app/components/tee-times.tsx` | First screen |
+| `app/course/[slug]/course-detail.tsx` | One course |
+| `app/courses/`, `app/rounds/` | The other two tabs |
+| `app/components/day-ribbon.tsx` | Daylight bar, which is also the time filter |
+| `app/components/slot-sheet.tsx` | Tapped time: price, cart, daylight, Book |
+| `app/globals.css` | Every colour, as named tokens at the top |
+| `lib/search.ts` | Filtering, sorting, merging 9 and 18 holes into one time |
+| `lib/filters.ts`, `lib/boot.ts` | Filters in the address, and the remembered search |
+| `lib/days.ts` | All ten days in memory, refreshed when the app is reopened |
+| `lib/sun.ts` | Sunrise and sunset, calculated on the phone |
+| `public/sw.js` | Offline, and updates reaching installed phones |
+
+What's saved on the phone (localStorage): `golfutah:favorites`, `:rounds`,
+`:coords`, `:density`, `:seen`, `:search`, `:ask`.
+
+## Things learned the hard way
+
+- **The site once showed tee times up to 22 hours old while every deploy
+  reported success.** The site was being redeployed about 140 times a day
+  from an unchanged commit, and Pages stopped publishing after a few
+  thousand (the cause is inferred; GitHub doesn't document a limit). That's
+  why data and site are separate, and why the deploy checks the live site.
+- **Installed apps are resumed, not reloaded.** Anything that should be
+  fresh has to refresh on `visibilitychange`, not only on load.
+- **Weak signal is worse than none.** Requests hang instead of failing, so
+  the service worker serves its kept copy after 3.5 seconds.
+- **Some ForeUp courses need a `booking_class`,** or they return a short
+  sheet or an empty one. See RUNBOOK.md.
+- **MemberSports has no link to a day.** Its page opens on today, and the
+  app says so.
+- **Booking happens on the course's own site, which never reports back.**
+  So the app asks "Did you book it?" and My rounds is kept by hand.
+
+## What the owner has asked for
+
+- Dark: near-black with crimson. The light blue and yellow version was
+  tried in v100 and turned down.
+- Room between things you tap. Nothing cramped at the top.
+- No reloading when a day or filter is tapped.
+- Pages without clutter: settings stay behind a button, not on the page.
+
+## Tests
+
+- `npm test`: adapters, pacing, service worker, text size, search. Offline.
+- `npm run test:browser`: builds, then drives the app in Chromium against a
+  saved day of real tee times. `node scripts/browser/run.mjs offline book`
+  runs only those parts.
+
+## Not done, or not known
+
+- Never tested on a real iPhone, only in Chromium at phone size. Worth
+  checking by hand: dragging the daylight bar, "Near me", and coming back
+  after tapping Book.
+- The weather has only been tested with made-up forecasts.
+- Google ratings and reviews appear only if a `GOOGLE_PLACES_API_KEY`
+  repository secret exists. The published data had none in December 2026.
+- Counting users: GitHub can't. A privacy-friendly counter such as
+  GoatCounter was suggested; no decision was made.
+- Alerts while the app is closed ("tell me when Saturday opens up") would
+  need a server.
+- ForeUp and Chronogolf generally restrict automated access in their terms.
+  Worth settling before promoting the app widely.
+- An unrelated App Store app is already called "Golf Utah".
+
+## Working on it from a Claude cloud session
+
+Network access is limited by default. The build and all tests work anyway,
+and tee times can be read from the `data` branch. Not reachable unless
+allowed in the environment's settings: the live site
+(`na-mythic.github.io`), the weather (`api.open-meteo.com`), and the booking
+systems (`foreupsoftware.com`, `www.chronogolf.com`, `api.membersports.com`,
+`phx-api-be-east-1b.kenna.io`, `golfpay.co`). To see how a refresh or deploy
+went, read its log with `gh api`.

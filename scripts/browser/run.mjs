@@ -1,0 +1,152 @@
+/**
+ * Drives the built app in Chromium the way a phone would: filters, booking,
+ * going back, offline, a stalled connection, small screens.
+ *
+ *   npm run test:browser            build for Pages, then run everything
+ *   node scripts/browser/run.mjs day offline     just those, on ./out as built
+ *
+ * The clock is pinned to 8 AM on 21 Dec 2026 and the tee times are a real
+ * copy from that day (fixture.tar.gz), so results don't depend on the
+ * season. Weather is made up. Screenshots go in test-results/.
+ *
+ * `golf.localhost` rather than localhost: the app turns its service worker
+ * off on localhost, and browsers treat *.localhost as secure.
+ */
+import { chromium } from "playwright";
+import { existsSync, mkdirSync } from "node:fs";
+import { serve } from "./server.mjs";
+
+const main = await serve();
+const slowServer = await serve();
+const BASE = `http://golf.localhost:${main.port}/GolfUtah`;
+const SLOW = `http://golf.localhost:${slowServer.port}/GolfUtah`;
+const stall = slowServer.stall;
+const L = { BASE };
+
+let failures = 0;
+const ok = (name, pass, detail = "") => {
+  console.log(`${pass ? "ok  " : "FAIL"}  ${name}${pass ? "" : ` :: ${JSON.stringify(detail)}`}`);
+  if (!pass) failures++;
+};
+const vis = (p) => p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+const T = (s) => new Date(s);
+mkdirSync("test-results", { recursive: true });
+const shot = (p, name) => p.screenshot({ path: `test-results/${name}.png` });
+
+// Claude's cloud machines have a browser here; elsewhere Playwright's own
+// is used (npx playwright install chromium).
+const preinstalled = "/opt/pw-browsers/chromium";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH ?? (existsSync(preinstalled) ? preinstalled : undefined),
+});
+
+async function weather(ctx) {
+  await ctx.route("**://api.open-meteo.com/**", (r) => {
+    const q = new URL(r.request().url()).searchParams;
+    const d = q.get("start_date");
+    const hours = [...Array(24).keys()];
+    const one = (k) => ({
+      hourly: {
+        time: hours.map((h) => `${d}T${String(h).padStart(2, "0")}:00`),
+        temperature_2m: hours.map((h) => 34 + (k % 9) + Math.round(12 * Math.sin((Math.max(0, h - 7) / 11) * 3.1))),
+        precipitation_probability: hours.map(() => (k % 4 === 0 ? 30 : 5)),
+        weather_code: hours.map(() => [0, 2, 3, 61][k % 4]),
+        wind_speed_10m: hours.map((h) => 3 + ((k * 5 + h) % 19)),
+      },
+      daily: { sunrise: [`${d}T07:48`], sunset: [`${d}T17:03`] },
+    });
+    const all = q.get("latitude").split(",").map((_, k) => one(k));
+    return r.fulfill({
+      json: all.length === 1 ? all[0] : all,
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+}
+
+async function open({ path = "/", at = "2026-12-21T15:00:00Z", wait = 1200, init, ctx: extra, base = BASE } = {}) {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    timezoneId: "America/Denver",
+    serviceWorkers: "block",
+    ...extra,
+  });
+  await weather(ctx);
+  // Tapping Book must never reach a real course.
+  await ctx.route(/foreupsoftware|chronogolf|membersports|teeitup|kenna|golfpay/, (r) => r.fulfill({ body: "x" }));
+  if (init) await ctx.addInitScript(init);
+  const p = await ctx.newPage();
+  p.errs = [];
+  p.on("pageerror", (e) => p.errs.push(`PAGE ${e.message}`));
+  p.on("console", (m) => m.type() === "error" && p.errs.push(m.text().slice(0, 300)));
+  await p.clock.setFixedTime(new Date(at));
+  await p.goto(base + path);
+  await p.waitForTimeout(wait);
+  return p;
+}
+
+const flows = {
+ async day(){const p=await open({wait:7000}); const reqs=[];p.on('request',r=>reqs.push(r.url())); await p.evaluate(()=>window.__same=1);
+  await p.getByRole('button',{name:/Wednesday, December 23/}).tap(); await p.getByRole('button',{name:'3 players'}).tap(); await p.waitForTimeout(500);
+  ok('day+player tap: same page',await p.evaluate(()=>window.__same===1)); ok('day+player tap: only weather requested',reqs.every(u=>/open-meteo|icon/.test(u)),reqs);
+  ok('url has both',/date=2026-12-23&players=3/.test(p.url()),p.url());
+  await p.goto(L.BASE+'/'); await p.waitForTimeout(900); ok('search restored, day not',p.url().endsWith('/?players=3'),p.url());
+  ok('restored in UI',await p.getByRole('button',{name:'3 players'}).getAttribute('aria-pressed')=='true');
+  await p.getByRole('link',{name:'Courses'}).tap(); await p.waitForURL(/courses/); await p.getByRole('link',{name:'Tee times'}).tap(); await p.waitForTimeout(600); ok('tab returns with search',/\/\?players=3$/.test(p.url()),p.url()); ok('day: no errors',!p.errs.length,p.errs)},
+ async ribbon(){const p=await open({path:'/?date=2026-12-23'}); const s=p.getByLabel('Earliest tee time'); await s.focus(); for(let i=0;i<4;i++) await s.press('ArrowRight'); await p.waitForTimeout(200); ok('keyboard sets start',/from=/.test(p.url()),p.url());
+  const box=await p.getByLabel('Latest tee time').boundingBox(); await p.mouse.move(box.x+box.width-22,box.y+box.height/2); await p.mouse.down(); await p.mouse.move(box.x+box.width*0.6,box.y+box.height/2,{steps:8}); ok('no url change mid-drag',!/to=/.test(p.url())); await p.mouse.up(); await p.waitForTimeout(200); ok('drag sets end',/to=/.test(p.url()),p.url());
+  await p.getByRole('button',{name:'Midday'}).tap(); ok('preset replaces',/from=12%3A00&to=14%3A59|from=12:00&to=14:59/.test(p.url()),p.url()); await p.getByRole('button',{name:'Midday'}).tap(); ok('preset toggles off',!/from=/.test(p.url()),p.url())},
+ async book(){const p=await open({path:'/?date=2026-12-23&players=2'}); await p.context().route(/foreup|chronogolf|membersports|teeitup|golfpay/,r=>r.fulfill({body:'x'}));
+  const chip=p.locator('main ul li button.narrow').first(); await chip.tap(); await p.waitForTimeout(300); ok('focus is in the sheet',await p.evaluate(()=>!!document.activeElement.closest('dialog')));
+  const link=p.locator('dialog a').first(); const pop=p.context().waitForEvent('page'); await link.tap(); await (await pop).close(); await p.bringToFront();
+  await vis(p); await p.waitForTimeout(200); ok('not asked at once',await p.getByText('Did you book').count()==0); await p.clock.setFixedTime(T('2026-12-21T15:03:00Z')); await vis(p); await p.waitForTimeout(300); ok('asked on return',await p.getByText('Did you book').count()==1);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200); await p.getByRole('button',{name:'Yes, add it'}).tap(); await p.getByRole('link',{name:'My rounds'}).tap(); await p.waitForTimeout(600); ok('listed as booked',await p.getByRole('heading',{name:'Booked'}).count()==1);
+  await p.locator('main li button').first().tap(); await p.waitForTimeout(300); await shot(p,'round'); await p.getByLabel('Tee time').fill('09:15'); await p.getByRole('button',{name:'Close'}).tap(); await p.waitForTimeout(200); ok('time corrected',await p.locator('main').getByText('9:15 AM').count()==1); ok('book: no errors',!p.errs.length,p.errs)},
+ async back(){const p=await open({path:'/?date=2026-12-23&players=2'}); await p.evaluate(()=>window.scrollTo(0,700)); await p.waitForTimeout(300); const y0=await p.evaluate(()=>scrollY); await p.locator('main ul li a.flex').nth(6).tap(); await p.waitForURL(/course/); await p.waitForTimeout(600); ok('course keeps filters',/players=2/.test(p.url()),p.url()); await p.getByRole('link',{name:'Back'}).tap(); await p.waitForTimeout(700); const y1=await p.evaluate(()=>scrollY); ok('back keeps place',Math.abs(y0-y1)<60,[y0,y1]);
+  await p.locator('main ul li a.flex').nth(6).tap(); await p.waitForURL(/course/); await p.waitForTimeout(500); await p.getByRole('button',{name:/December 24/}).tap(); await p.getByRole('link',{name:'Back'}).tap(); await p.waitForTimeout(700); ok('new day carried back',/\/\?date=2026-12-24&players=2/.test(p.url()),p.url()); ok('back: no errors',p.errs.every(e=>/404/.test(e)),p.errs)},
+ async offline(){const p=await open({ctx:{serviceWorkers:'allow'},wait:2500}); await p.reload(); await p.waitForTimeout(3000); ok('sw controls',await p.evaluate(()=>!!navigator.serviceWorker.controller)); await p.context().setOffline(true);
+  await p.getByRole('button',{name:/December 26/}).tap(); await p.waitForTimeout(400); ok('offline day works',await p.locator('main ul li button.narrow').count()>5); ok('says offline',await p.getByText(/^Offline, times from/).count()==1);
+  await p.reload(); await p.waitForTimeout(1500); ok('offline reload with a new query',await p.locator('main ul li button.narrow').count()>5);
+  await p.goto(L.BASE+'/course/sand-hollow-resort/').catch(()=>{}); ok('uncached page explains',await p.getByText("You're offline").count()==1, await p.title())},
+ async midnight(){const p=await open({at:'2026-12-22T06:58:00Z'}); ok('today is 21',await p.getByRole('button',{name:/^Monday, December 21/}).getAttribute('aria-pressed')=='true')},
+ async resume(){const p=await open({wait:7000}); const reqs=[];p.on('request',r=>/data\//.test(r.url())&&reqs.push(r.url())); await vis(p); await p.waitForTimeout(200); ok('resume at once: no refetch',reqs.length==0,reqs); await p.clock.setFixedTime(T('2026-12-21T15:04:00Z')); await vis(p); await p.waitForTimeout(1200); ok('resume later: refetch, this day first',reqs.length>=10&&/12-21/.test(reqs[0]),reqs.length)},
+ async near(){const p=await open({ctx:{geolocation:{latitude:37.1,longitude:-113.57},permissions:['geolocation']}}); await p.getByRole('button',{name:'All of Utah'}).tap(); await p.getByRole('button',{name:'Near me'}).tap(); await p.waitForTimeout(600); ok('near me sets radius',/radius=30/.test(p.url()),p.url()); await p.getByRole('button',{name:/^Show/}).tap(); ok('distances shown',await p.getByText(/, \d+ mi/).count()>0); ok('label',await p.getByRole('button',{name:'Within 30 mi'}).count()==1)},
+ async denied(){const p=await open({}); await p.getByRole('button',{name:'All of Utah'}).tap(); await p.getByRole('button',{name:'Near me'}).tap(); await p.waitForTimeout(600); ok('denied is explained',await p.locator('dialog [role=alert]').count()==1); await p.getByPlaceholder('City or county').fill('Prov'); await p.getByRole('button',{name:/^Provo/}).first().tap(); await p.waitForTimeout(200); ok('city search',/near=Provo&radius=30/.test(p.url()),p.url())},
+ async legacy(){const p=await open({path:'/?when=midday&q=St.%20George&county=Washington&sort=price'}); ok('old link lists',await p.locator('main ul li button.narrow').count()>0||await p.getByText('No times fit').count()>0); ok('legacy: no errors',!p.errs.length,p.errs)},
+ async failure(){const p=await open({wait:300,path:'/rounds/'}); await p.context().route(/\/data\/.*json/,r=>r.abort()); await p.goto(L.BASE+'/'); await p.waitForTimeout(1200); ok('failure explained',await p.getByText("Tee times didn't load").count()==1); await p.context().unroute(/\/data\/.*json/); await p.getByRole('button',{name:'Try again'}).tap(); await p.waitForTimeout(800); ok('try again works',await p.locator('main ul li button.narrow').count()>3)},
+ async sizes(){for(const [w,den] of [[320,'spacious'],[320,null],[360,'spacious'],[768,null]]) for(const path of ['/?date=2026-12-23&near=St.%20George&radius=60&holes=18&maxPrice=80','/?view=time','/courses/','/course/sand-hollow-resort/?date=2026-12-23']){const p=await open({path,wait:700,ctx:{viewport:{width:w,height:700}},init:den?`localStorage.setItem('golfutah:density','${den}')`:undefined});
+   const r=await p.evaluate(()=>({over:document.documentElement.scrollWidth-innerWidth, small:[...document.querySelectorAll('button,a,input,summary')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.height<43.5||r.width<35)}).map(e=>(e.ariaLabel||e.textContent).slice(0,20)+Math.round(e.getBoundingClientRect().width)+'x'+Math.round(e.getBoundingClientRect().height)).slice(0,4)})); ok(`fits ${w} ${den||''} ${path.slice(0,14)}`,r.over<=0&&!r.small.length,r); await p.context().close()}},
+ async sheets(){const p=await open({path:'/?date=2026-12-23'});
+ const f=p.getByRole('button',{name:'Filters'});await f.focus();await p.keyboard.press('Enter');await p.waitForTimeout(300);await p.keyboard.press('Escape');await p.waitForTimeout(300);ok('focus returns',await f.evaluate(e=>e===document.activeElement));
+ const s=p.getByLabel('Earliest tee time');await s.evaluate(e=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'6');e.dispatchEvent(new Event('input',{bubbles:true}))});
+ await p.waitForTimeout(1300);ok('slider settles without events',/from=/.test(p.url()),p.url());
+ await p.locator('main ul li button.narrow').first().tap();await p.waitForTimeout(300);await p.context().route(/chronogolf|foreup/,r=>r.fulfill({body:'x'}));const pop=p.context().waitForEvent('page');await p.locator('dialog a').first().tap();await(await pop).close();await p.waitForTimeout(1000);ok('sheet closes after booking',await p.locator('dialog').count()==0)},
+ async fromRounds(){const p=await open({path:'/rounds/',init:"localStorage.setItem('golfutah:search','?players=3')"});await p.getByRole('link',{name:'Find a tee time'}).tap();await p.waitForTimeout(700);ok('find a tee time keeps search',/players=3/.test(p.url()),p.url())},
+ async empty(){const p=await open({path:'/course/bonneville-golf-course/?date=2026-12-21'});ok('empty day points on',await p.getByRole('button',{name:/^Wednesday, December 23: /}).count()==1);
+ const q=await open({path:'/course/copper-golf-club/',wait:1800});ok('truly empty says so',await q.getByText('Nothing is listed in the next ten days').count()==1)},
+ async stalled(){const p=await open({ctx:{serviceWorkers:'allow'},wait:2500,base:SLOW});await p.reload();await p.waitForTimeout(3000);
+  stall(true);try{await p.reload({waitUntil:'commit',timeout:15000});await p.locator('main ul li button.narrow').first().waitFor({timeout:15000});ok('opens on a stalled connection',true)}finally{stall(false)}
+  await p.goto(SLOW+'/courses');ok('address without its slash opens',/courses\/$/.test(p.url())&&await p.getByRole('heading',{name:'Courses'}).count()==1,p.url())},
+};
+
+const only = process.argv.slice(2);
+const unknown = only.filter((n) => !flows[n]);
+if (unknown.length) {
+  console.error(`No such check: ${unknown.join(", ")}. There are: ${Object.keys(flows).join(", ")}`);
+  process.exit(1);
+}
+await Promise.all(
+  Object.entries(flows)
+    .filter(([name]) => !only.length || only.includes(name))
+    .map(async ([name, run]) => {
+      try {
+        await run();
+      } catch (e) {
+        ok(`${name} threw`, false, e.message.slice(0, 400));
+      }
+    })
+);
+await browser.close();
+console.log(failures ? `\n${failures} failed` : "\nall passed");
+process.exit(failures ? 1 : 0);

@@ -1,5 +1,9 @@
 # Runbook — adding courses and fixing incomplete ones
 
+> The course and platform notes here are current. Anything describing the
+> screens, or tee times being published by redeploying the site, predates
+> December 2026: [docs/HANDOFF.md](docs/HANDOFF.md) wins.
+
 Everything here needs a machine that can reach the booking sites. The
 development sandbox can't, which is why these are scripts you run rather
 than work already done.

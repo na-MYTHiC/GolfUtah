@@ -12,17 +12,15 @@ itself.
 
 ## The app
 
-One page listing every tee time GolfUtah can see for a given day, grouped
-by course.
+Three screens: **Tee times** (every course with a time that fits, for a
+day), **Courses** (all 69), and **My rounds**. Each course also has its own
+page. See [docs/HANDOFF.md](docs/HANDOFF.md) for how it's put together.
 
-- **Filters** — date (8 days out), party size, 9 vs 18 holes, earliest and
-  latest tee time, max price. Sort by tee time, price, or distance.
-  Filters live in the URL, so a search is shareable and survives a
-  refresh.
-- **Weather per tee time** — temperature and wind at the hour you'd be
-  playing, from Open-Meteo. Wind is called out above 12 mph, since it
-  changes a round more than most weather widgets suggest. No API key
-  needed.
+- **Filters** — date (ten days), party size, time of day, place, 9 vs 18
+  holes, max price, starred. Filters live in the URL, so a search is
+  shareable and survives a refresh, and the last one is remembered.
+- **Weather** — temperature and wind at the hour you'd be playing, from
+  Open-Meteo. Wind is called out from 15 mph. No API key needed.
 - **Distance** — optional, from browser geolocation. The coordinates stay
   in the browser; they're never sent to the server.
 - **Ratings** — Google Places, only if `GOOGLE_PLACES_API_KEY` is set.
@@ -43,12 +41,14 @@ The site is a static build on GitHub Pages, installable to a phone home
 screen as a PWA — same shape as AniLog.
 
 GitHub Pages has no server, and the courses' booking APIs mostly don't
-send CORS headers, so the browser can't call them directly. Instead a
-GitHub Actions cron (`.github/workflows/deploy.yml`) fetches tee times,
-writes one JSON file per day into `public/data/`, builds the static site,
-and deploys it. **The schedule is therefore the app's refresh rate** —
-currently every 20 minutes, and the page states plainly when the data was
-last checked.
+send CORS headers, so the browser can't call them directly. Instead
+`.github/workflows/data.yml` fetches tee times about every ten minutes and
+publishes one JSON file per day to the `data` branch, which the app reads
+directly. The page states plainly when the data was last checked.
+
+The site itself is only deployed when the code changes (`deploy.yml`).
+The two used to be one job; see docs/HANDOFF.md for why they must stay
+apart.
 
 Weather is the exception: Open-Meteo allows cross-origin requests, so
 that's fetched live in the browser and is always current.
@@ -141,6 +141,7 @@ locally.
 
 ```bash
 npm test               # every suite; no network needed
+npm run test:browser   # builds, then drives the app in Chromium
 ```
 
 The suites cover the places where a mistake is invisible rather than

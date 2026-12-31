@@ -47,6 +47,7 @@
     "test": "tsx scripts/test-foreup.ts && tsx scripts/test-chronogolf.ts && tsx scripts/test-teeitup.ts && tsx scripts/test-pacing.ts && tsx scripts/test-sw.ts && tsx scripts/test-density.ts && tsx scripts/test-rotation.ts && tsx scripts/test-search.ts",
     "chronogolf:slot": "tsx scripts/chronogolf-slot.ts",
     "test:search": "tsx scripts/test-search.ts",
+    "test:browser": "BASE_PATH=/GolfUtah npm run build && node scripts/browser/run.mjs",
     "test:density": "tsx scripts/test-density.ts",
     "test:rotation": "tsx scripts/test-rotation.ts"
   },
