@@ -97,6 +97,25 @@ export function loadDay(date: string): Promise<DayFile | null> {
 }
 
 /**
+ * The copy of a day this phone kept from last time, if it's recent enough
+ * to show while the current one is fetched. Anything older waits for the
+ * network: a list that changes under your thumb is only worth it when most
+ * of it will still be right.
+ */
+const KEPT_MS = 30 * 60 * 1000;
+
+export async function keptDay(date: string): Promise<DayFile | null> {
+  try {
+    const name = `${date}.json`;
+    const kept = await caches.match(DATA_URL ? `${DATA_URL}/${name}` : assetPath(`/data/${name}`));
+    const file = kept ? ((await kept.json()) as DayFile) : null;
+    return file && Date.now() - stamp(file) < KEPT_MS ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Ratings and reviews, keyed by course slug. Separate from the day files
  * because they're the same for every day and review text is bulky.
  * Absent entirely when no Places key was configured at build time.

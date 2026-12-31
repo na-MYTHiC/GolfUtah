@@ -174,12 +174,14 @@ export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSee
           {back}
           <div className="min-w-0 flex-1 pt-2.5">
             <h1 className="wide text-xl font-extrabold leading-tight">{name}</h1>
-            <p className="mt-0.5 text-sm text-on-night-2">
+            <p className="mt-0.5 text-sm text-ink-2">
               {city}, {county} County
               {result?.distance != null && `, ${Math.round(result.distance)} mi away`}
             </p>
-            <p className="text-sm text-on-night-2">
+            <p className="text-sm text-ink-2">
               <Freshness at={useLive ? live?.at : file?.generatedAt} now={now} live={useLive} />
+              {/* Keeps the line while there's nothing to say on it yet. */}
+              &nbsp;
             </p>
           </div>
           <StarButton slug={slug} name={name} />
@@ -187,7 +189,7 @@ export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSee
       }
       pinned={
         <>
-          <div className="on-night bg-night">
+          <div className="bg-page">
             <div className={COLUMN}>
               <DayStrip
                 today={today}
@@ -215,7 +217,7 @@ export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSee
           held && !file ? (
             <Failed date={date} />
           ) : (
-            <Waiting rows={2} />
+            <Waiting />
           )
         ) : (
           <section aria-label="Tee times" className="bg-sheet pb-4 lg:mt-4 lg:rounded-xl">
@@ -365,7 +367,7 @@ function Hours({ weather, date }: { weather: DayWeather; date: string }) {
               <span className={wind === "windy" ? "font-bold text-alert" : "text-ink-2"}>
                 {h.windMph} mph
               </span>
-              {h.precipChance >= 20 && <span className="font-medium text-link">{h.precipChance}%</span>}
+              {h.precipChance >= 20 && <span className="font-medium">{h.precipChance}%</span>}
             </li>
           );
         })}

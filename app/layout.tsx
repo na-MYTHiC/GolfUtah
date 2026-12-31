@@ -1,9 +1,23 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
 import { ServiceWorker } from "./components/service-worker";
 import { Tabs } from "./components/tabs";
 import { DENSITY_BOOT_SCRIPT } from "@/lib/density";
 import { SEARCH_BOOT_SCRIPT } from "@/lib/boot";
+import { APPLE_SCREENS, PAGE } from "@/lib/theme";
+
+/**
+ * Loaded this way rather than from the package's stylesheet so the browser
+ * hears about it at once, and so the stand-in font is stretched to the same
+ * size: text used to change shape and move a moment after the app opened.
+ */
+const archivo = localFont({
+  src: "../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2",
+  weight: "100 900",
+  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
+  variable: "--font-archivo",
+});
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -17,6 +31,14 @@ export const metadata: Metadata = {
     // Draws the page under the clock, which is white over the near-black
     // bar every screen starts with.
     statusBarStyle: "black-translucent",
+    // An iPhone ignores the manifest's colours when it opens the app and
+    // shows a blank screen of its own choosing unless it's given these.
+    startupImage: APPLE_SCREENS.map(([w, h, ratio]) => ({
+      url: `${basePath}/launch/${w}x${h}@${ratio}.png`,
+      media:
+        `(device-width: ${w}px) and (device-height: ${h}px) and ` +
+        `(-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)`,
+    })),
   },
   other: {
     // `appleWebApp.capable` emits only the modern
@@ -46,7 +68,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0d0d12",
+  themeColor: PAGE,
+  // Dark before the stylesheet arrives, so opening never flashes white.
+  colorScheme: "dark",
   // Fills the notch area on iPhone when launched from the home screen.
   viewportFit: "cover",
 };
@@ -55,13 +79,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className="h-full antialiased"
+      className={`${archivo.variable} h-full antialiased`}
       // The boot script below sets the chosen text size on this element
       // before React arrives, so the server's copy and the browser's
       // legitimately differ by those two attributes.
       suppressHydrationWarning
     >
       <head>
+        {/* Where the tee times are, so the connection is ready when they're asked for. */}
+        {process.env.NEXT_PUBLIC_DATA_URL && (
+          <link rel="preconnect" href={new URL(process.env.NEXT_PUBLIC_DATA_URL).origin} crossOrigin="anonymous" />
+        )}
         {/* Before first paint, so a chosen text size is there from the
             first frame instead of arriving as a jump after hydration.
             Likewise the last search. See lib/density.ts and lib/boot.ts. */}

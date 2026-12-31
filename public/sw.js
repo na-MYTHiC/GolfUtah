@@ -129,7 +129,7 @@ async function networkFirst(request, event) {
     // A navigation can't be answered with a response that was redirected
     // along the way (/courses to /courses/), so send the browser there.
     if (request.mode === 'navigate' && fresh.redirected) return Response.redirect(fresh.url);
-    if (fresh.ok) cache.put(request, fresh.clone());
+    if (fresh.ok) event.waitUntil(keep(cache, request, fresh.clone()));
     return fresh;
   });
   event.waitUntil(network.catch(() => {}));
@@ -152,12 +152,24 @@ async function networkFirst(request, event) {
   }
 }
 
+/**
+ * Files a copy, and drops the oldest days of tee times past a dozen.
+ * They'd otherwise pile up, one large file a day, until the next release.
+ */
+async function keep(cache, request, response) {
+  await cache.put(request, response);
+  const day = (kept) => /\/(\d{4}-\d\d-\d\d)\.json$/.exec(new URL(kept.url).pathname)?.[1];
+  if (!day(request)) return;
+  const days = (await cache.keys()).filter(day).sort((a, b) => (day(a) < day(b) ? -1 : 1));
+  for (const old of days.slice(0, -12)) await cache.delete(old);
+}
+
 /** For a screen never opened before with no signal to open it with. */
 function offlinePage() {
   const home = new URL('./', self.registration.scope).href;
   return new Response(
     `<!doctype html><meta name="viewport" content="width=device-width"><title>Offline</title>
-<body style="font:18px/1.5 system-ui;background:#0d0d12;color:#fff;text-align:center;padding:30vh 24px">
+<body style="font:18px/1.5 system-ui;background:#0d0d0f;color:#f5f5f6;text-align:center;padding:30vh 24px">
 <h1 style="font-size:22px">You're offline</h1>
 <p>This page hasn't been opened on this device before.</p>
 <p><a style="color:#ff5c7c" href="${home}">Back to tee times</a></p>`,

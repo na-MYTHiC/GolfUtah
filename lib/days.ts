@@ -9,7 +9,7 @@
  * being looked at. What's on screen stays until the newer copy lands.
  */
 import { useEffect, useSyncExternalStore } from "react";
-import { loadDay, type DayFile } from "./static-data";
+import { keptDay, loadDay, type DayFile } from "./static-data";
 import { addDays } from "./format";
 import { DAYS_AHEAD } from "./filters";
 
@@ -26,10 +26,20 @@ let days: ReadonlyMap<string, Held> = new Map();
 const inFlight = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 
+/** Shows the phone's own recent copy at once, until the current one lands. */
+async function showKept(date: string) {
+  const file = await keptDay(date);
+  if (!file || days.get(date)?.file) return;
+  // Not stamped as fetched: it's still due a refresh.
+  days = new Map(days).set(date, { file, at: 0 });
+  listeners.forEach((l) => l());
+}
+
 /** Also what "Try again" calls. */
 export function fetchDay(date: string): Promise<void> {
   const pending = inFlight.get(date);
   if (pending) return pending;
+  if (!days.get(date)?.file) void showKept(date);
   const request = loadDay(date).then((file) => {
     inFlight.delete(date);
     const held = days.get(date)?.file;

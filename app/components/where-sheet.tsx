@@ -182,7 +182,9 @@ export function WhereSheet({
               key={r.id}
               type="button"
               aria-pressed={on}
-              onClick={() => set({ region: r.id, county: "", radius: null, q: "" })}
+              // "All of Utah" also stops measuring from a city: the button would go
+              // on naming the city otherwise.
+              onClick={() => set(r.id ? { region: r.id, county: "", radius: null, q: "" } : ANYWHERE)}
               className={`${row} ${on ? "bg-accent text-on-accent" : "active:bg-chip"}`}
             >
               {r.name}

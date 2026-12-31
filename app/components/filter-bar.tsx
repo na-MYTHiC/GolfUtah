@@ -73,7 +73,7 @@ export function FilterBar({
               aria-label={n === 1 ? "1 player" : `${n} players`}
               onClick={() => set({ players: n })}
               className={`flex h-11 min-w-9 flex-1 items-center justify-center rounded-lg font-semibold ${
-                !on ? "text-ink-2" : n > 1 ? "bg-accent text-on-accent" : "bg-sheet ring-2 ring-inset ring-chip"
+                !on ? "text-ink-2" : n > 1 ? "bg-accent text-on-accent" : "bg-chip-2 text-ink"
               }`}
             >
               {n}

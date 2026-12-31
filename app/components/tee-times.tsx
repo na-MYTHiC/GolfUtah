@@ -87,7 +87,7 @@ export function TeeTimes() {
         <div className="flex h-12 items-center justify-between gap-3 px-4">
           <h1 className="wide text-xl font-extrabold">Golf<span className="text-link">Utah</span></h1>
           <div className="flex items-center gap-1">
-            <p className="text-sm text-on-night-2">
+            <p className="text-sm text-ink-2">
               <Freshness at={file?.generatedAt} now={now} />
             </p>
             <SettingsButton />
@@ -96,7 +96,7 @@ export function TeeTimes() {
       }
       pinned={
         <>
-          <div className="on-night bg-night">
+          <div className="bg-page">
             <div className={COLUMN}>
               <DayStrip today={today} active={date} counts={counts} onPick={goTo} />
             </div>
@@ -161,7 +161,7 @@ export function TeeTimes() {
                   </div>
                 </div>
                 {filters.view === "time" ? (
-                  <TimeList key={date + query} results={here.results} fresh={fresh} onPick={pick} />
+                  <TimeList key={date + query} date={date} results={here.results} fresh={fresh} onPick={pick} />
                 ) : (
                   <CourseList
                     results={here.results}

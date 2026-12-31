@@ -19,8 +19,8 @@ export function Screen({
 }) {
   return (
     <>
-      <div className="sticky top-0 z-20 bg-night" style={{ height: "var(--safe-top)" }} />
-      <header className="on-night bg-night text-on-night">
+      <div className="sticky top-0 z-20 bg-page" style={{ height: "var(--safe-top)" }} />
+      <header className="bg-page text-ink">
         <div className={COLUMN}>{title}</div>
       </header>
       {pinned && (
@@ -35,11 +35,29 @@ export function Screen({
   );
 }
 
-/** Shapes in place of a list that's on its way. */
-export function Waiting({ rows = 4 }: { rows?: number }) {
+/** Holds the room the day strip and filters will take. */
+export function PinnedWaiting() {
+  return (
+    <>
+      <div className="h-[4.75rem] bg-page" />
+      <div className="h-[3.8rem] border-b border-line bg-sheet" />
+    </>
+  );
+}
+
+/** Shapes in place of a list that's on its way, and the daylight bar above it. */
+export function Waiting() {
   return (
     <div role="status" aria-label="Loading tee times" className="flex flex-col gap-1.5">
-      {Array.from({ length: rows }, (_, i) => (
+      <div className="h-[8.75rem] bg-sheet px-4 pt-3 lg:mx-4 lg:mt-4 lg:rounded-xl">
+        <div className="waiting">
+          <div className="flex h-11 items-center">
+            <div className="h-5 w-24 rounded bg-chip" />
+          </div>
+          <div className="mx-[1.375rem] h-14 rounded-lg bg-chip" />
+        </div>
+      </div>
+      {Array.from({ length: 4 }, (_, i) => (
         <div key={i} className="bg-sheet px-4 py-4">
           <div className="waiting">
             <div className="h-5 w-1/2 rounded bg-chip" />

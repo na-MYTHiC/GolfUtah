@@ -32,7 +32,13 @@ const store = {
   },
 
   getSnapshot(): string[] {
-    const raw = localStorage.getItem(KEY);
+    let raw: string | null;
+    try {
+      raw = localStorage.getItem(KEY);
+    } catch {
+      // Storage blocked: nothing starred, rather than no app.
+      return store.parsed;
+    }
     if (raw !== store.raw) {
       store.raw = raw;
       try {
@@ -55,8 +61,13 @@ const store = {
     const next = current.includes(slug)
       ? current.filter((s) => s !== slug)
       : [...current, slug];
-    localStorage.setItem(KEY, JSON.stringify(next));
-    store.raw = null; // force a re-parse on the next read
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+      store.raw = null; // force a re-parse on the next read
+    } catch {
+      // Full or blocked. Leave the star as it was: it wouldn't have lasted.
+      return;
+    }
     store.listeners.forEach((listener) => listener());
   },
 };

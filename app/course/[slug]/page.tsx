@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { COURSES } from "@/lib/courses.data";
-import { Screen, Waiting } from "@/app/components/frame";
+import { PinnedWaiting, Screen, Waiting } from "@/app/components/frame";
 import { CourseDetail } from "./course-detail";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -36,13 +36,15 @@ export default async function CoursePage({ params }: Params) {
           title={
             <div className="px-12 pb-2 pt-2.5">
               <h1 className="wide text-xl font-extrabold leading-tight">{name}</h1>
-              <p className="mt-0.5 text-sm text-on-night-2">
+              <p className="mt-0.5 text-sm text-ink-2">
                 {city}, {county} County
               </p>
+              <p className="text-sm">&nbsp;</p>
             </div>
           }
+          pinned={<PinnedWaiting />}
         >
-          <Waiting rows={2} />
+          <Waiting />
         </Screen>
       }
     >

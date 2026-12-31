@@ -44,7 +44,9 @@ export async function serve() {
       const body = await readFile(file);
       res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(body);
     } catch {
-      res.writeHead(404).end();
+      // As Pages does it: the app's own page for a wrong address.
+      const page = await readFile(join(OUT, "404.html"));
+      res.writeHead(404, { "content-type": TYPES[".html"] }).end(extname(file) && extname(file) !== ".html" ? "" : page);
     }
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));

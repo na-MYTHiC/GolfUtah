@@ -70,7 +70,12 @@ const store = {
    * new array each time and spin.
    */
   getSnapshot(): Round[] {
-    const raw = localStorage.getItem(KEY);
+    let raw: string | null;
+    try {
+      raw = localStorage.getItem(KEY);
+    } catch {
+      return store.parsed;
+    }
     if (raw !== store.raw) {
       store.raw = raw;
       store.parsed = read();
@@ -83,7 +88,12 @@ const store = {
   },
 
   write(next: Round[]) {
-    localStorage.setItem(KEY, JSON.stringify(next.slice(0, MAX_ROUNDS)));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next.slice(0, MAX_ROUNDS)));
+    } catch {
+      // Full or blocked. Booking has to go on working regardless.
+      return;
+    }
     store.raw = null;
     store.listeners.forEach((listener) => listener());
   },

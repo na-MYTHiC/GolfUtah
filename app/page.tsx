@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Screen, Waiting } from "./components/frame";
+import { PinnedWaiting, Screen, Waiting } from "./components/frame";
 import { TeeTimes } from "./components/tee-times";
 
 /** What's drawn before any JavaScript: the same frame, minus the times. */
@@ -11,12 +11,7 @@ function Opening() {
           <h1 className="wide text-xl font-extrabold">Golf<span className="text-link">Utah</span></h1>
         </div>
       }
-      pinned={
-        <>
-          <div className="h-[4.75rem] bg-night" />
-          <div className="h-[3.8rem] border-b border-line bg-sheet" />
-        </>
-      }
+      pinned={<PinnedWaiting />}
     >
       <Waiting />
     </Screen>

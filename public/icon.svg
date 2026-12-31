@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <!--
     A ball on a tee — the exact geometry of the Rounds button in
-    app/components/rounds-sheet.tsx, drawn on a 24-unit grid and scaled
+    an earlier version of the app, drawn on a 24-unit grid and scaled
     up, so the two can never drift apart.
 
     SIZED FOR ANDROID'S MASK. Adaptive icons are cropped to whatever
@@ -22,7 +22,8 @@
     page is.
 
     Then it was a gradient, and warm. The warmth read as brown rather than
-    black; the ground is now the same cool near-black family as the app's
+    black, and the cool one after it as blue; the ground is now the app's
+    own neutral gray
     surfaces, a few steps up the ramp so it still separates from a dark
     wallpaper. Flat rather than graded because AniLog's icon is, and for
     its stated reason: solid shapes survive Safari's lossy icon
@@ -31,7 +32,7 @@
     The mark stays on the brighter crimson — it's carrying all of the
     colour now that the ground has none.
   -->
-  <rect width="512" height="512" rx="112" fill="#2b2b36"/>
+  <rect width="512" height="512" rx="112" fill="#2a2a2d"/>
 
   <!-- translate to centre, scale up, then shift the mark's own centre
        (12, 12.25 on its grid) back to the origin. Stroke width is given

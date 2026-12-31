@@ -36,7 +36,7 @@ export function BookedQuestion() {
   return (
     <div
       role="status"
-      className="on-night fixed inset-x-3 z-40 mx-auto max-w-md rounded-2xl border border-chip-2 bg-chip p-4 text-ink"
+      className="fixed inset-x-3 z-40 mx-auto max-w-md rounded-2xl border border-chip-2 bg-chip p-4 text-ink"
       style={{ bottom: "calc(4.25rem + var(--safe-bottom))" }}
     >
       <p className="font-semibold">

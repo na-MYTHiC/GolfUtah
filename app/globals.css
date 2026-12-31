@@ -1,10 +1,11 @@
 @import "tailwindcss";
-@import "@fontsource-variable/archivo/wdth.css";
 
 /**
  * Near-black with a crimson accent, one fixed palette on every phone.
  *
- * The surfaces lean very slightly blue; tinted warm they read as brown.
+ * The surfaces are neutral grays, a hair off pure so they don't read as
+ * brown. Any more blue than this and the opening screen, which is nothing
+ * but panels, looks navy. scripts/test-theme.ts holds the line.
  * Crimson always means "chosen" or "do this", plus prices. Warnings are
  * amber so they can't be mistaken for it.
  */
@@ -15,39 +16,30 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-  /* The top of each screen. */
-  --night: #0d0d12;
-  --night-2: #2a2a38;
-  --on-night: #f4f4f7;
-  --on-night-2: #a6a6b5;
-
   --accent: #dc143c;
   --on-accent: #ffffff;
 
-  --page: #0d0d12;
-  --sheet: #16161f;
-  --ink: #f4f4f7;
-  --ink-2: #a6a6b5;
-  --chip: #252532;
-  --chip-2: #343445;
-  --line: #2a2a35;
+  /* Also in lib/theme.ts, for the places CSS can't reach. */
+  --page: #0d0d0f;
+  --sheet: #171719;
+  --ink: #f5f5f6;
+  --ink-2: #a9a9ae;
+  --chip: #27272a;
+  --chip-2: #38383c;
+  --line: #2b2b2e;
   /* Crimson lifted until it's readable as text. */
   --link: #ff5c7c;
   --alert: #ffb454;
 
   /* The day ribbon's sky, and the bars across it. */
   --dawn: #54382f;
-  --midday: #2b3040;
-  --dusk: #3d2744;
-  --dark: #0d0d12;
+  --midday: #303033;
+  --dusk: #47252f;
+  --dark: #0d0d0f;
   --bar: #f0325a;
 }
 
 @theme inline {
-  --color-night: var(--night);
-  --color-night-2: var(--night-2);
-  --color-on-night: var(--on-night);
-  --color-on-night-2: var(--on-night-2);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-page: var(--page);
@@ -59,7 +51,18 @@
   --color-line: var(--line);
   --color-link: var(--link);
   --color-alert: var(--alert);
-  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+}
+
+html {
+  background: var(--page);
+  /* Otherwise the browser's own blue: the time picker, the typing cursor. */
+  accent-color: var(--accent);
+  caret-color: var(--link);
+}
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 body {
@@ -84,9 +87,6 @@ summary {
 :focus-visible {
   outline: 3px solid var(--link);
   outline-offset: 2px;
-}
-.on-night :focus-visible {
-  outline-color: var(--accent);
 }
 
 /* Archivo's width axis does the work a second typeface would: narrow for
@@ -129,7 +129,7 @@ dialog.sheet {
   color: var(--ink);
 }
 dialog.sheet::backdrop {
-  background: rgb(8 12 28 / 0.55);
+  background: rgb(0 0 0 / 0.65);
 }
 @media (min-width: 48rem) {
   dialog.sheet {

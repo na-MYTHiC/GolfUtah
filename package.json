@@ -28,7 +28,7 @@
     "teerocket:probe": "tsx scripts/teerocket-probe.ts",
     "build:data": "tsx scripts/build-data.ts",
     "osm": "tsx scripts/fetch-osm.ts",
-    "icons": "node scripts/gen-icons.mjs",
+    "icons": "tsx scripts/gen-icons.ts",
     "sides": "tsx scripts/side-coverage.ts",
     "simulate": "tsx --import ./scripts/netsim.ts scripts/build-data.ts",
     "foreup:schedules": "tsx scripts/foreup-schedules.ts",
@@ -44,12 +44,13 @@
     "chronogolf:prices": "tsx scripts/chronogolf-prices.ts",
     "chronogolf:capture": "tsx scripts/chronogolf-capture.ts",
     "test:sw": "tsx scripts/test-sw.ts",
-    "test": "tsx scripts/test-foreup.ts && tsx scripts/test-chronogolf.ts && tsx scripts/test-teeitup.ts && tsx scripts/test-pacing.ts && tsx scripts/test-sw.ts && tsx scripts/test-density.ts && tsx scripts/test-rotation.ts && tsx scripts/test-search.ts",
+    "test": "tsx scripts/test-foreup.ts && tsx scripts/test-chronogolf.ts && tsx scripts/test-teeitup.ts && tsx scripts/test-pacing.ts && tsx scripts/test-sw.ts && tsx scripts/test-density.ts && tsx scripts/test-theme.ts && tsx scripts/test-rotation.ts && tsx scripts/test-search.ts",
     "chronogolf:slot": "tsx scripts/chronogolf-slot.ts",
     "test:search": "tsx scripts/test-search.ts",
     "test:browser": "BASE_PATH=/GolfUtah npm run build && node scripts/browser/run.mjs",
     "test:density": "tsx scripts/test-density.ts",
-    "test:rotation": "tsx scripts/test-rotation.ts"
+    "test:rotation": "tsx scripts/test-rotation.ts",
+    "test:theme": "tsx scripts/test-theme.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

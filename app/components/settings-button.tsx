@@ -22,7 +22,7 @@ export function SettingsButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Text size and about"
-        className="-mr-2 flex h-12 w-12 shrink-0 items-center justify-center text-lg font-bold text-on-night"
+        className="-mr-2 flex h-12 w-12 shrink-0 items-center justify-center text-lg font-bold text-ink"
       >
         <span aria-hidden>
           A<span className="text-sm">a</span>

@@ -75,7 +75,7 @@ export function CourseDirectory({ courses }: { courses: Entry[] }) {
         </div>
       }
       pinned={
-        <div className="on-night bg-night">
+        <div className="bg-page">
           <label className={`${COLUMN} relative block px-4 pb-3`}>
             <span className="sr-only">Find a course</span>
             <Icon name="search" className="absolute left-7 top-3.5 h-5 w-5 text-ink-2" />

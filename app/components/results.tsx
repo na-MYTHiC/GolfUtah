@@ -9,6 +9,7 @@ import { formatPrice, formatTime, plural } from "@/lib/format";
 import { slotKey } from "@/lib/seen";
 import { inTheDark, sunTimes } from "@/lib/sun";
 import { describeWeather, weatherAt, weatherFor, windLevel } from "@/lib/weather";
+import { Icon } from "./icons";
 import { StarButton } from "./star-button";
 import { Places, TimeChip, priceRange } from "./time-chip";
 
@@ -159,10 +160,12 @@ const PAGE = 60;
 /** Every course's times in one list, by the hour. */
 export function TimeList({
   results,
+  date,
   fresh,
   onPick,
 }: {
   results: CourseResult[];
+  date: string;
   fresh: ReadonlySet<string>;
   onPick: Pick;
 }) {
@@ -215,8 +218,17 @@ export function TimeList({
                   onClick={() => onPick(course, t)}
                   className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-chip"
                 >
-                  <span className="narrow w-[4.75rem] shrink-0 text-lg font-bold">
+                  <span className="narrow w-[4.75rem] shrink-0 whitespace-nowrap text-lg font-bold">
                     {formatTime(t.time)}
+                  </span>
+                  {/* The gap is kept in daylight too, so names line up. */}
+                  <span className="-mx-2 w-3.5 shrink-0 text-ink-2">
+                    {inTheDark(t.time, sunTimes(date, course.lat, course.lon)) && (
+                      <>
+                        <Icon name="moon" className="h-3.5 w-3.5" />
+                        <span className="sr-only">In the dark</span>
+                      </>
+                    )}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">

@@ -128,6 +128,15 @@ const flows = {
  async stalled(){const p=await open({ctx:{serviceWorkers:'allow'},wait:2500,base:SLOW});await p.reload();await p.waitForTimeout(3000);
   stall(true);try{await p.reload({waitUntil:'commit',timeout:15000});await p.locator('main ul li button.narrow').first().waitFor({timeout:15000});ok('opens on a stalled connection',true)}finally{stall(false)}
   await p.goto(SLOW+'/courses');ok('address without its slash opens',/courses\/$/.test(p.url())&&await p.getByRole('heading',{name:'Courses'}).count()==1,p.url())},
+ async kept(){const p=await open({ctx:{serviceWorkers:'allow'},wait:2500});await p.reload();await p.waitForTimeout(3000);
+  // The tee times never answer, and the phone's copy is minutes old: shown at once, not after the wait.
+  const at=await p.evaluate(async()=>(await (await caches.match('/GolfUtah/data/2026-12-21.json')).json()).generatedAt);await p.clock.setFixedTime(new Date(Date.parse(at)+6e5));
+  await p.addInitScript(()=>{const f=window.fetch;window.fetch=(u,o)=>/\/data\//.test(String(u))?new Promise(()=>{}):f(u,o)});
+  await p.reload({waitUntil:'commit'});ok('kept times show without the network',await p.getByText(/^Updated /).waitFor({timeout:3000}).then(()=>true,()=>false));
+  await p.clock.setFixedTime(new Date(Date.parse(at)+36e5));await p.reload();await p.waitForTimeout(1000);ok('but not once they are old',await p.getByText(/^Old times|^Updated /).count()==0)},
+ async lost(){const p=await open({path:'/nope/'});ok('wrong address has a way back',await p.getByRole('link',{name:'Find a tee time'}).count()==1);ok('and is in the app\'s colours',await p.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor)=='rgb(13, 13, 15)')},
+ async steady(){const p=await open({path:'/rounds/',wait:300});await p.addInitScript(()=>{window.__shift=0;new PerformanceObserver(l=>{for(const e of l.getEntries())window.__shift+=e.value}).observe({type:'layout-shift',buffered:true})});
+  for(const path of ['/','/course/sand-hollow-resort/?date=2026-12-23']){await p.goto(L.BASE+path);await p.waitForTimeout(1500);const s=await p.evaluate(()=>window.__shift);ok(`opens without jumping ${path.slice(0,8)}`,s<0.1,s)}},
 };
 
 const only = process.argv.slice(2);

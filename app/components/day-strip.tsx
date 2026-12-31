@@ -60,17 +60,17 @@ export function DayStrip({
             }
             onClick={() => onPick(date)}
             className={`flex min-w-[3.25rem] flex-1 flex-col items-center rounded-xl py-1.5 leading-tight ${
-              on ? "bg-accent text-on-accent" : "text-on-night active:bg-night-2"
+              on ? "bg-accent text-on-accent" : "text-ink active:bg-chip"
             }`}
           >
-            <span className={`text-xs font-medium ${on ? "" : "text-on-night-2"}`}>
+            <span className={`text-xs font-medium ${on ? "" : "text-ink-2"}`}>
               {date === today ? "Today" : d.toLocaleDateString("en-US", { weekday: "short" })}
             </span>
             <span className="text-lg font-bold">{d.getDate()}</span>
             {counts && (
               <span
                 className={`flex h-3.5 items-center gap-0.5 text-xs font-medium ${
-                  on ? "" : "text-on-night-2"
+                  on ? "" : "text-ink-2"
                 }`}
               >
                 {count !== undefined && (

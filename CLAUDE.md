@@ -23,6 +23,8 @@ Push to `main` deploys. For every change to the app:
 - `data` is force-pushed by a robot. Never commit to it.
 - Sizes in `rem`, never `px`: the text size setting depends on it, and
   `scripts/test-density.ts` enforces it.
+- Colours come from the tokens in `app/globals.css`: neutral grays and
+  crimson, no blue. `scripts/test-theme.ts` enforces it.
 - Filters change the address with `history.replaceState`, never the router.
 - Prices are cents and may be null. Null means unknown: say so, never guess
   and never treat it as cheap.

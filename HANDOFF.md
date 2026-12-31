@@ -1,6 +1,6 @@
 # Handoff
 
-Written 31 December 2026, at version v102. The code is the authority; this
+Written 31 December 2026, at version v103. The code is the authority; this
 is what the code can't tell you. Update it as the work moves on.
 
 - Live app: https://na-mythic.github.io/GolfUtah/
@@ -15,7 +15,8 @@ on a phone.
 How they like the app:
 
 - Dark: near-black with crimson. The light blue and yellow version was
-  tried in v100 and turned down.
+  tried in v100 and turned down, and so was the navy tint the grays had
+  until v103. Neutral grays only; `scripts/test-theme.ts` checks.
 - Room between things you tap. Nothing cramped at the top.
 - No reloading when a day or filter is tapped.
 - Pages without clutter: settings stay behind a button, not on the page.
@@ -45,6 +46,7 @@ Recent history:
 | v100 | Front end rebuilt from scratch |
 | v101 | Back to near-black and crimson |
 | v102 | Text size moved from the page footer to an "Aa" button |
+| v103 | One theme from launch to pop-ups, faster opening, "call first" note for Cove View |
 
 ## How it works
 
@@ -81,6 +83,8 @@ Postgres code is left from an earlier idea.
 | `app/components/day-ribbon.tsx` | Daylight bar, which is also the time filter |
 | `app/components/slot-sheet.tsx` | Tapped time: price, cart, daylight, Book |
 | `app/globals.css` | Every colour, as named tokens at the top |
+| `lib/theme.ts`, `scripts/gen-icons.ts` | The page colour outside CSS; icons and iPhone launch screens (`npm run icons`) |
+| `lib/unconfirmed.ts` | Courses whose listed times need a phone call first |
 | `lib/search.ts` | Filtering, sorting, merging 9 and 18 holes into one time |
 | `lib/filters.ts`, `lib/boot.ts` | Filters in the address, and the remembered search |
 | `lib/days.ts` | All ten days in memory, refreshed when the app is reopened |
@@ -99,8 +103,13 @@ What's saved on the phone (localStorage): `golfutah:favorites`, `:rounds`,
   why data and site are separate, and why the deploy checks the live site.
 - **Installed apps are resumed, not reloaded.** Anything that should be
   fresh has to refresh on `visibilitychange`, not only on load.
+- **An iPhone keeps the launch look it saw when the app was added.** Icon
+  and launch screen changes may not reach apps already on a home screen.
+  Don't tell people to delete and re-add it without a warning: their
+  starred courses and rounds are stored in the app and go with it.
 - **Weak signal is worse than none.** Requests hang instead of failing, so
-  the service worker serves its kept copy after 3.5 seconds.
+  the service worker serves its kept copy after 3.5 seconds. A copy under
+  30 minutes old is shown at once, then replaced (`keptDay`).
 - **Some ForeUp courses need a `booking_class`,** or they return a short
   sheet or an empty one. See RUNBOOK.md.
 - **MemberSports has no link to a day.** Its page opens on today, and the
@@ -110,7 +119,7 @@ What's saved on the phone (localStorage): `golfutah:favorites`, `:rounds`,
 
 ## Tests
 
-- `npm test`: adapters, pacing, service worker, text size, search. Offline.
+- `npm test`: adapters, pacing, service worker, text size, theme, search. Offline.
 - `npm run test:browser`: builds, then drives the app in Chromium against a
   saved day of real tee times. `node scripts/browser/run.mjs offline book`
   runs only those parts.
@@ -124,7 +133,8 @@ What's saved on the phone (localStorage): `golfutah:favorites`, `:rounds`,
 
 ## Not done, or not known
 
-- Never tested on a real iPhone, only in Chromium at phone size.
+- Never tested on a real iPhone, only in Chromium at phone size. That
+  includes the launch screens added in v103.
 - The weather has only been tested with made-up forecasts.
 - Google ratings and reviews appear only if a `GOOGLE_PLACES_API_KEY`
   repository secret exists. The published data had none in December 2026.
