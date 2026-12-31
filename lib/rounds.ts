@@ -50,6 +50,20 @@ function read(): Round[] {
   }
 }
 
+/**
+ * Drops the oldest times only looked at. A round marked booked is never
+ * dropped to make room: this is the only record of it.
+ */
+export function trim(rounds: Round[]): Round[] {
+  let spare = rounds.length - MAX_ROUNDS;
+  if (spare <= 0) return rounds;
+  return rounds
+    .slice()
+    .reverse()
+    .filter((r) => r.booked || spare-- <= 0)
+    .reverse();
+}
+
 const store = {
   listeners: new Set<() => void>(),
   raw: null as string | null,
@@ -89,7 +103,7 @@ const store = {
 
   write(next: Round[]) {
     try {
-      localStorage.setItem(KEY, JSON.stringify(next.slice(0, MAX_ROUNDS)));
+      localStorage.setItem(KEY, JSON.stringify(trim(next)));
     } catch {
       // Full or blocked. Booking has to go on working regardless.
       return;
@@ -101,7 +115,15 @@ const store = {
   /** Called when a tee time is opened. Idempotent per slot. */
   remember(round: Omit<Round, "booked" | "savedAt">) {
     const current = store.getSnapshot();
-    if (current.some((r) => r.id === round.id)) return;
+    const known = current.find((r) => r.id === round.id);
+    if (known) {
+      // Looked at again before booking: keep the price and link that hold now.
+      if (!known.booked && (known.price !== round.price || known.bookingUrl !== round.bookingUrl)) {
+        const { price, bookingUrl } = round;
+        store.write(current.map((r) => (r === known ? { ...r, price, bookingUrl } : r)));
+      }
+      return;
+    }
     store.write([{ ...round, booked: false, savedAt: new Date().toISOString() }, ...current]);
   },
 

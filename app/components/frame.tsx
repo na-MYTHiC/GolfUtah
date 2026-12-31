@@ -23,12 +23,12 @@ export function Screen({
       <header className="bg-page text-ink">
         <div className={COLUMN}>{title}</div>
       </header>
-      {pinned && (
-        <div className="sticky z-20" style={{ top: "var(--safe-top)" }}>
-          {pinned}
-        </div>
-      )}
       <main className="flex-1" style={{ paddingBottom: "calc(5.5rem + var(--safe-bottom))" }}>
+        {pinned && (
+          <div className="sticky z-20" style={{ top: "var(--safe-top)" }}>
+            {pinned}
+          </div>
+        )}
         {children}
       </main>
     </>

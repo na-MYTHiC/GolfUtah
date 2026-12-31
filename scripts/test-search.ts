@@ -3,12 +3,14 @@
  *
  *   npx tsx scripts/test-search.ts
  */
-import { groupTimes, search, busyness, originFor } from "../lib/search";
+import { groupTimes, optionsNow, search, busyness, originFor } from "../lib/search";
 import { NO_FILTERS, parseFilters, toQuery, type Filters } from "../lib/filters";
 import { inTheDark, sunTimes } from "../lib/sun";
 import { roundEvent } from "../lib/calendar";
 import { withPlayers } from "../lib/booking";
 import { COURSES } from "../lib/courses.data";
+import { trim, type Round } from "../lib/rounds";
+import { markSeen, slotKey } from "../lib/seen";
 import { regionOf } from "../lib/regions";
 import type { StaticCourse, StaticSlot } from "../lib/static-data";
 
@@ -96,6 +98,32 @@ check("a link that doesn't take one is untouched", withPlayers("https://x.com/a?
 const event = roundEvent({ id: "a:1", courseSlug: "a", courseName: "Old Mill, SLC", date: "2026-07-04", time: "08:30", holes: 18, price: 1, bookingUrl: "", booked: true, savedAt: "2026-07-01T00:00:00Z" });
 check("summer calendar times are in UTC-6", /DTSTART:20260704T143000Z/.test(event));
 check("commas are escaped", /Old Mill\\, SLC/.test(event));
+
+console.log("\na tapped time, in newer data");
+const tapped = groupTimes([slot("09:00", { holes: 9, price: 2000 }), slot("09:00", { price: 4000 })])[0];
+const spotsNow = (slots: StaticSlot[]) => optionsNow(tapped, slots).map((o) => o && [o.price, o.spots]);
+check("one taken, one left", spotsNow([slot("09:00", { price: 4000, spots: 2 })]), [null, [4000, 2]]);
+check("a new price is followed", spotsNow([slot("09:00", { holes: 9, price: 2500 }), slot("09:00", { price: 4000 })]), [[2500, 4], [4000, 4]]);
+check("all gone", spotsNow([slot("09:10")]), [null, null]);
+const two = groupTimes([slot("09:00", { layout: "Links", price: 5000 }), slot("09:00", { layout: "Championship", price: 9000 })])[0];
+check("another course's time doesn't stand in", optionsNow(two, [slot("09:00", { layout: "Championship", price: 9000 })]).map((o) => o?.layout ?? null), [null, "Championship"]);
+
+console.log("\nkept on the phone");
+const round = (i: number, booked: boolean) => ({ id: String(i), booked }) as Round;
+const many = Array.from({ length: 130 }, (_, i) => round(i, i === 129));
+check("a booked round outlives a hundred looks", [trim(many).length, trim(many).at(-1)?.id, trim(many)[0].id], [100, "129", "0"]);
+const kept = new Map<string, string>();
+let writes = 0;
+Object.assign(globalThis, { localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { writes++; kept.set(k, v); } } });
+const at = 1_800_000_000_000;
+kept.set("golfutah:seen", JSON.stringify({ days: { [TODAY]: { "a|09:00|18|": 0, "a|09:10|18|": at - 60_000 } } }));
+const k = (t: string) => slotKey("a", t, 18);
+check("badges survive the shorter keys", [...markSeen(TODAY, [k("09:00"), k("09:10"), k("09:20")], at)], [k("09:10"), k("09:20")]);
+writes = 0;
+check("and stay put while they're new", markSeen(TODAY, [k("09:00"), k("09:10"), k("09:20")], at + 60_000).size, 2);
+check("without writing the same thing again", writes, 0);
+check("then expire", markSeen(TODAY, [k("09:00"), k("09:10"), k("09:20")], at + 16 * 60_000).size, 0);
+check("a first look has nothing new", markSeen("2026-12-22", [k("09:00")], at).size, 0);
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");
 process.exit(failures ? 1 : 0);

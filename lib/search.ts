@@ -64,6 +64,26 @@ export function groupTimes(slots: StaticSlot[]): TeeTime[] {
     });
 }
 
+/**
+ * How a tapped tee time stands in newer data: each option as it is now, or
+ * null where it's no longer on sale.
+ */
+export function optionsNow(picked: TeeTime, slots: StaticSlot[]): (StaticSlot | null)[] {
+  const roomiest = (found: StaticSlot[]) =>
+    found.reduce<StaticSlot | null>((best, s) => (!best || s.spots > best.spots ? s : best), null);
+  const open = slots.filter((s) => s.time === picked.time && s.spots > 0);
+  const sameRound = (a: StaticSlot, b: StaticSlot) =>
+    a.holes === b.holes && a.side === b.side && (!a.layout || !b.layout || a.layout === b.layout);
+  const sameOffer = (a: StaticSlot, b: StaticSlot) =>
+    sameRound(a, b) && a.price === b.price && a.rate === b.rate && a.withCart === b.withCart;
+  return picked.options.map(
+    (was) =>
+      roomiest(open.filter((s) => sameOffer(s, was))) ??
+      // The price moved. Not one that belongs to another option, though.
+      roomiest(open.filter((s) => sameRound(s, was) && !picked.options.some((o) => sameOffer(o, s))))
+  );
+}
+
 /** Everything about a slot except when it is. */
 function slotFits(slot: StaticSlot, f: Filters): boolean {
   if (slot.spots < f.players) return false;

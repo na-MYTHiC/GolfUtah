@@ -58,6 +58,8 @@ export interface StaticSlot {
   rate?: string;
   /** "Front" / "Back" when the platform reports it. */
   side?: string;
+  /** Which of the club's courses, when it sells several. */
+  layout?: string;
   url: string;
 }
 
@@ -78,7 +80,16 @@ export interface StaticCourse {
   partial?: boolean;
   /** Slots the platform returned before filtering. */
   returned?: number;
+  /**
+   * When this course was last read. One that couldn't be reached keeps
+   * its last answer for up to six hours, inside a file stamped now.
+   */
+  fetchedAt?: string;
 }
+
+/** When this course's times were read, whatever the file around them says. */
+export const readAt = (course: StaticCourse | undefined, file: DayFile | null | undefined) =>
+  course?.fetchedAt ?? file?.generatedAt;
 
 export interface DayFile {
   date: string;

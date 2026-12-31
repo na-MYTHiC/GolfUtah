@@ -39,6 +39,13 @@ export interface NormalizedTeeTime {
    * duplicates.
    */
   side?: string;
+  /**
+   * Which of a club's courses this is, in the club's own words, when it
+   * sells more than one on the same sheet. Sand Hollow lists its
+   * championship course and its nine at the same minute for different
+   * prices, and nothing else tells them apart.
+   */
+  layout?: string;
   bookingUrl: string; // deep link to this exact slot when available
 }
 

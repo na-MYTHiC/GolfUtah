@@ -53,20 +53,40 @@ interface SeenFile {
   days: Record<string, Record<string, number>>;
 }
 
-/** Identifies a slot without depending on how the data was rebuilt. */
+/**
+ * Identifies a slot without depending on how the data was rebuilt.
+ *
+ * Hashed, because in summer there are over ten thousand a day: spelled
+ * out, four days of them came to nearly 2 MB, close enough to a phone's
+ * limit to put starred courses and rounds at risk.
+ */
 export function slotKey(
   courseSlug: string,
   time: string,
   holes: number,
   side?: string
 ): string {
-  return `${courseSlug}|${time}|${holes}|${side ?? ""}`;
+  return hash(`${courseSlug}|${time}|${holes}|${side ?? ""}`);
 }
+
+/** FNV-1a. Two slots sharing a hash would cost one "New" badge. */
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
+/** Before v105 keys were spelled out. */
+const current = (key: string) => (key.includes("|") ? hash(key) : key);
+
+/** The last copy read or written, so an unchanged one isn't parsed again. */
+let held: { raw: string; file: SeenFile } | null = null;
 
 function read(): SeenFile {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { days: {} };
+    if (held?.raw === raw) return { days: { ...held.file.days } };
 
     const parsed = JSON.parse(raw) as { days?: Record<string, unknown> };
     if (!parsed?.days) return { days: {} };
@@ -78,9 +98,11 @@ function read(): SeenFile {
       // pre-existing — the alternative is badging a whole day's list
       // once on upgrade, which is exactly the noise avoided elsewhere.
       if (Array.isArray(entry)) {
-        days[date] = Object.fromEntries((entry as string[]).map((k) => [k, PREEXISTING]));
+        days[date] = Object.fromEntries((entry as string[]).map((k) => [current(k), PREEXISTING]));
       } else if (entry && typeof entry === "object") {
-        days[date] = entry as Record<string, number>;
+        days[date] = Object.fromEntries(
+          Object.entries(entry as Record<string, number>).map(([k, at]) => [current(k), at])
+        );
       }
     }
     return { days };
@@ -136,7 +158,10 @@ export function markSeen(date: string, keys: string[], now = Date.now()): Set<st
   file.days = Object.fromEntries(kept.map((d) => [d, file.days[d]]));
 
   try {
-    localStorage.setItem(KEY, JSON.stringify(file));
+    // Runs every minute the app is open, and most minutes nothing moved.
+    const raw = JSON.stringify(file);
+    if (raw !== held?.raw || localStorage.getItem(KEY) !== raw) localStorage.setItem(KEY, raw);
+    held = { raw, file };
   } catch {
     // Storage full or blocked — the badge is a nicety, not worth throwing.
   }

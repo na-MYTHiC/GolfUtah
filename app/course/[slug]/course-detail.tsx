@@ -6,8 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DAYS_AHEAD, useFilters } from "@/lib/filters";
 import { useDays } from "@/lib/days";
 import { originFor, search, type TeeTime } from "@/lib/search";
-import { loadCourseInfo, type CourseInfo, type StaticSlot } from "@/lib/static-data";
-import { canCheckLive, fetchLiveSlots } from "@/lib/live";
+import { loadCourseInfo, type CourseInfo } from "@/lib/static-data";
 import { getProfile } from "@/lib/course-profiles";
 import { CALL_FIRST, needsCall } from "@/lib/unconfirmed";
 import { addDays, formatHour, formatLongDate, plural } from "@/lib/format";
@@ -22,7 +21,7 @@ import { DayStrip } from "@/app/components/day-strip";
 import { FilterBar } from "@/app/components/filter-bar";
 import { COLUMN, Screen, Waiting } from "@/app/components/frame";
 import { Freshness } from "@/app/components/freshness";
-import { useWeather } from "@/app/components/hooks";
+import { useCurrent, useWeather } from "@/app/components/hooks";
 import { Icon } from "@/app/components/icons";
 import { isFresh } from "@/app/components/results";
 import { SlotSheet, type Picked } from "@/app/components/slot-sheet";
@@ -39,9 +38,6 @@ export interface CourseSeed {
 }
 
 const NONE: ReadonlySet<string> = new Set();
-
-/** How often a course page left open asks the course again. */
-const LIVE_EVERY_MS = 2 * 60 * 1000;
 
 /** One course: all its times for a day, the weather, and what it's like. */
 export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSeed) {
@@ -64,40 +60,7 @@ export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSee
   const file = held?.file;
   const published = file?.courses.find((c) => c.slug === slug);
 
-  // Where the booking system lets a phone ask it directly, ask. The
-  // published copy is already on screen, so a slow or failed check costs
-  // nothing. See lib/live.ts.
-  const [live, setLive] = useState<{ date: string; at: string; slots: StaticSlot[] } | null>(null);
-  const platform = published?.platform;
-  const id = published?.id;
-  useEffect(() => {
-    if (!platform || !id || !canCheckLive(platform)) return;
-    let current = true;
-    const check = async () => {
-      if (document.visibilityState !== "visible") return;
-      const slots = await fetchLiveSlots(platform, id, name, date);
-      if (current && slots) setLive({ date, at: new Date().toISOString(), slots });
-    };
-    void check();
-    const timer = setInterval(check, LIVE_EVERY_MS);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      current = false;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [platform, id, name, date]);
-
-  // Whichever was read last. A live answer from ten minutes ago loses to
-  // a published copy from two.
-  const useLive = live?.date === date && (!file || live.at > file.generatedAt);
-  const course = useMemo(
-    () =>
-      published && useLive && live
-        ? { ...published, slots: live.slots, error: undefined, partial: false }
-        : published,
-    [published, useLive, live]
-  );
+  const { course, at, live } = useCurrent(published, file, date);
 
   useEffect(() => {
     let current = true;
@@ -180,7 +143,7 @@ export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSee
               {result?.distance != null && `, ${Math.round(result.distance)} mi away`}
             </p>
             <p className="text-sm text-ink-2">
-              <Freshness at={useLive ? live?.at : file?.generatedAt} now={now} live={useLive} />
+              <Freshness at={at} now={now} live={live} />
               {/* Keeps the line while there's nothing to say on it yet. */}
               &nbsp;
             </p>
@@ -305,6 +268,9 @@ export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSee
           picked={picked}
           players={filters.players}
           weather={weather}
+          latest={course}
+          at={at}
+          now={now}
           onClose={() => setPicked(null)}
         />
       )}

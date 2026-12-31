@@ -11,7 +11,7 @@
 import { __test, chronogolfAdapter, chronogolfBookingUrl } from "../lib/adapters/chronogolf";
 import { COURSES } from "../lib/courses.data";
 
-const { toNormalized, padTime, parseExternalId, sideOf } = __test;
+const { toNormalized, padTime, parseExternalId, sideOf, severalCourses } = __test;
 
 /**
  * Real slot uuids from the capture, for the rows where the paste showed
@@ -183,6 +183,13 @@ check("price is not cart-inclusive", slots[0].priceIncludesCart, undefined);
 check("last slot is evening, not next morning", slots[slots.length - 1].time, "17:10");
 
 console.log("\nfilters");
+const named = (several: boolean, name: string) =>
+  toNormalized({ ...CAPTURE.teetimes[2], course: { ...CAPTURE.teetimes[2].course, name } } as never, SLUG, url, 9, several)[0].layout;
+check("a club with two courses names each", named(true, "Links"), "Links");
+check("one course needs no name", named(false, "Links"), undefined);
+check("two courses are several", severalCourses(["Links", "Championship", "Links"]), true);
+check("a back nine isn't a second course", severalCourses(["Riverbend", "Riverbend back 9"]), false);
+
 const drop = (patch: object) => toNormalized({ ...CAPTURE.teetimes[0], ...patch } as never, SLUG, url, 9).length;
 check("frozen dropped", drop({ frozen: true }), 0);
 check("full slot dropped", drop({ max_player_size: 0 }), 0);

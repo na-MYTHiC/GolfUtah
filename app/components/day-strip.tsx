@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { addDays, formatLongDate, plural } from "@/lib/format";
+import { addDays } from "@/lib/format";
 import { DAYS_AHEAD } from "@/lib/filters";
 import { Icon } from "./icons";
 
@@ -52,12 +52,6 @@ export function DayStrip({
             key={date}
             type="button"
             aria-pressed={on}
-            aria-label={
-              formatLongDate(date) +
-              (count === undefined
-                ? ""
-                : unit === "course" ? `, ${plural(count, "course")} with times` : `, ${plural(count, "time")}`)
-            }
             onClick={() => onPick(date)}
             className={`flex min-w-[3.25rem] flex-1 flex-col items-center rounded-xl py-1.5 leading-tight ${
               on ? "bg-accent text-on-accent" : "text-ink active:bg-chip"
@@ -66,6 +60,7 @@ export function DayStrip({
             <span className={`text-xs font-medium ${on ? "" : "text-ink-2"}`}>
               {date === today ? "Today" : d.toLocaleDateString("en-US", { weekday: "short" })}
             </span>
+            <span className="sr-only">{d.toLocaleDateString("en-US", { month: "long" })}</span>
             <span className="text-lg font-bold">{d.getDate()}</span>
             {counts && (
               <span
@@ -77,6 +72,9 @@ export function DayStrip({
                   <>
                     {unit === "course" && <Icon name="flag" className="h-2.5 w-2.5" />}
                     {count}
+                    <span className="sr-only">
+                      {unit === "time" ? "times" : "courses with times"}
+                    </span>
                   </>
                 )}
               </span>

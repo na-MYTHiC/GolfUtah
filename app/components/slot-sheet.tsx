@@ -1,14 +1,18 @@
 "use client";
 
-import type { StaticCourse, StaticSlot } from "@/lib/static-data";
-import type { TeeTime } from "@/lib/search";
+import { useState } from "react";
+import { assetPath, type StaticCourse, type StaticSlot } from "@/lib/static-data";
+import { optionsNow, type TeeTime } from "@/lib/search";
+import { isPast, type UtahNow } from "@/lib/now";
 import { daylight, describeWeather, weatherAt, windLevel, type DayWeather } from "@/lib/weather";
 import { formatDateLabel, formatLongDate, formatPrice, formatTime, plural, todayInUtah } from "@/lib/format";
 import { sunTimes } from "@/lib/sun";
 import { askAbout, roundId, roundsStore } from "@/lib/rounds";
 import { withPlayers } from "@/lib/booking";
 import { CALL_FIRST, needsCall } from "@/lib/unconfirmed";
+import { clockTime, oldSince } from "./freshness";
 import { Icon } from "./icons";
+import { priceRange } from "./time-chip";
 import { Sheet } from "./sheet";
 
 export interface Picked {
@@ -26,17 +30,33 @@ export function SlotSheet({
   picked: { course, date, time },
   players,
   weather,
+  latest,
+  at,
+  now,
   onClose,
 }: {
   picked: Picked;
   players: number;
   weather: DayWeather | null;
+  /** The course in the newest data held, which moves while this is open. */
+  latest: StaticCourse | undefined;
+  /** When that was read. */
+  at: string | undefined;
+  now: UtahNow;
   onClose: () => void;
 }) {
   const hour = weatherAt(weather, time.time);
   const sunset = weather?.sunset ?? sunTimes(date, course.lat, course.lon).sunset;
 
   const early = time.time < (weather?.sunrise ?? sunTimes(date, course.lat, course.lon).sunrise);
+
+  // Good times go while they're being thought about. Only a course that was
+  // actually read can say one has gone.
+  const known = latest && !latest.error;
+  const options = known ? optionsNow(time, latest.slots) : time.options;
+  const started = isPast(date, time.time, now);
+  const gone = started || options.every((o) => !o);
+  const since = oldSince(at, now.epochMs);
 
   const book = (slot: StaticSlot) => {
     const id = roundId(course.slug, date, slot.time, slot.holes);
@@ -80,8 +100,27 @@ export function SlotSheet({
 
       {needsCall(course.slug) && <p className="mt-1 font-medium text-alert">{CALL_FIRST}</p>}
 
+      <div role="status">
+        {gone && (
+          <p className="mt-3 rounded-xl bg-page p-4 font-medium">
+            {started
+              ? "This tee time has already started."
+              : "This time isn't listed any more. Someone may have just booked it."}
+          </p>
+        )}
+      </div>
+
       <ul className="mt-4 flex flex-col gap-3">
-        {time.options.map((slot, i) => {
+        {options.map((slot, i) => {
+          if (gone) return null;
+          if (!slot) {
+            const was = time.options[i];
+            return (
+              <li key={i} className="rounded-xl bg-page p-4 text-ink-2">
+                {was.holes} holes{was.layout && `, ${was.layout}`}: not listed any more.
+              </li>
+            );
+          }
           const light = daylight(sunset, slot.time, slot.holes);
           // "Front" is only news on a nine; on an eighteen it's the norm.
           const side =
@@ -105,8 +144,12 @@ export function SlotSheet({
                   )}
                 </p>
               </div>
+              {slot.layout && <p className="font-medium">{slot.layout}</p>}
               <div className="mt-1 flex justify-between gap-3 text-sm text-ink-2">
-                <p>{plural(slot.spots, "place")} open</p>
+                <p className={slot.spots < players ? "font-medium text-alert" : ""}>
+                  {slot.spots < players && "Only "}
+                  {plural(slot.spots, "place")} open
+                </p>
                 <p className="text-right">
                   {slot.withCart
                     ? "Cart included"
@@ -142,12 +185,62 @@ export function SlotSheet({
         })}
       </ul>
 
-      <p className="mt-4 text-sm text-ink-2">
+      {gone ? (
+        <button
+          type="button"
+          onClick={onClose}
+          className="min-h-12 w-full rounded-lg bg-accent font-bold text-on-accent"
+        >
+          See other times
+        </button>
+      ) : (
+        <Send course={course} date={date} time={time} />
+      )}
+
+      {at && (
+        <p className={`mt-4 text-sm ${since ? "font-medium text-alert" : "text-ink-2"}`}>
+          {since
+            ? `Last checked with the course at ${since}, so this may have changed.`
+            : `Checked with the course at ${clockTime(at)}.`}
+        </p>
+      )}
+      {!gone && <p className="mt-1 text-sm text-ink-2">
         {/* MemberSports has no link to a particular day. */}
         {course.platform === "MEMBERSPORTS"
           ? `Opens the course's booking page, which starts on today. Pick ${formatLongDate(date)} there.`
           : "Opens the course's own booking page. You book and pay there, with nothing added by GolfUtah."}
-      </p>
+      </p>}
     </Sheet>
+  );
+}
+
+/** Passes the time on to whoever else is playing. */
+function Send({ course, date, time }: { course: StaticCourse; date: string; time: TeeTime }) {
+  const [copied, setCopied] = useState(false);
+  const send = async () => {
+    const holes = [...new Set(time.options.map((o) => o.holes))].join(" or ");
+    const text =
+      `${course.name}, ${formatLongDate(date)} at ${formatTime(time.time)}. ${holes} holes` +
+      `${time.low == null ? "" : `, ${priceRange(time)}`}, ${plural(time.spots, "place")} open.`;
+    const url = `${location.origin}${assetPath(`/course/${course.slug}/?date=${date}`)}`;
+    try {
+      if (navigator.share) await navigator.share({ text, url });
+      else {
+        await navigator.clipboard.writeText(`${text} ${url}`);
+        setCopied(true);
+      }
+    } catch {
+      // Closed without sending, or not allowed here.
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void send()}
+      className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-chip font-semibold active:bg-chip-2"
+    >
+      <Icon name={copied ? "check" : "share"} />
+      <span aria-live="polite">{copied ? "Copied. Paste it in a message" : "Send to your group"}</span>
+    </button>
   );
 }

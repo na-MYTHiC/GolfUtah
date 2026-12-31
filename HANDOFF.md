@@ -1,6 +1,6 @@
 # Handoff
 
-Written 31 December 2026, at version v104. The code is the authority; this
+Written 31 December 2026, at version v105. The code is the authority; this
 is what the code can't tell you. Update it as the work moves on.
 
 - Live app: https://na-mythic.github.io/GolfUtah/
@@ -50,6 +50,7 @@ Recent history:
 | v102 | Text size moved from the page footer to an "Aa" button |
 | v103 | One theme from launch to pop-ups, faster opening, "call first" note for Cove View |
 | v104 | Version number back beside the name, where the owner checks for updates |
+| v105 | Says when a tapped time has gone or a course's times are old, names the course at clubs with two, "Send to your group", quicker taps |
 
 ## How it works
 
@@ -71,7 +72,8 @@ push to main --> deploy.yml --> GitHub Pages (app) ---+--> the phone
   checks that the live site serves the new version. It also bundles the
   latest tee times as a fallback for when the data branch can't be read.
 - MemberSports and TeeItUp allow browsers to ask them directly, so their
-  course pages check live (`lib/live.ts`). The other three can't.
+  course pages and tapped times check live (`lib/live.ts`). The other three
+  can't.
 
 There is no server, no accounts and no database in use. The Prisma and
 Postgres code is left from an earlier idea.
@@ -115,6 +117,9 @@ What's saved on the phone (localStorage): `golfutah:favorites`, `:rounds`,
   may keep the old one for good.
   Don't tell people to delete and re-add it without a warning: their
   starred courses and rounds are stored in the app and go with it.
+- **A file stamped now can hold a course read hours ago.** One that can't
+  be reached keeps its last answer for up to six hours. Go by the course's
+  own `fetchedAt` (`readAt`), not the file's `generatedAt`.
 - **Weak signal is worse than none.** Requests hang instead of failing, so
   the service worker serves its kept copy after 3.5 seconds. A copy under
   30 minutes old is shown at once, then replaced (`keptDay`).

@@ -29,6 +29,11 @@ export function clockTime(iso: string): string {
   });
 }
 
+/** The clock time a course was read, if that was too long ago to pass over. */
+export function oldSince(at: string | undefined, epochMs: number): string | null {
+  return at && epochMs - Date.parse(at) > OLD_MS ? clockTime(at) : null;
+}
+
 /** When the times on screen were read, and whether to worry about it. */
 export function Freshness({
   at,

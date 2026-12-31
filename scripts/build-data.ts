@@ -116,6 +116,8 @@ interface StaticSlot {
   withCart?: boolean;
   /** Rate class, e.g. "Non-Utah Resident". */
   rate?: string;
+  /** Which of the club's courses, when it sells several. */
+  layout?: string;
   side?: string;
   url: string;
 }
@@ -690,6 +692,7 @@ async function fetchCourse(
       withCart: t.priceIncludesCart,
       rate: t.rateName,
       side: t.side,
+      layout: t.layout,
       url: t.bookingUrl,
     }));
   } catch (err) {

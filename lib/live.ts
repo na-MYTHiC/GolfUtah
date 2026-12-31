@@ -22,7 +22,7 @@ const ADAPTERS = {
   TEEITUP: teeItUpAdapter,
 } as const;
 
-export function canCheckLive(platform: string): platform is keyof typeof ADAPTERS {
+function canCheckLive(platform: string): platform is keyof typeof ADAPTERS {
   return platform in ADAPTERS;
 }
 
@@ -37,6 +37,7 @@ function toSlot(t: NormalizedTeeTime): StaticSlot {
     withCart: t.priceIncludesCart,
     rate: t.rateName,
     side: t.side,
+    layout: t.layout,
     url: t.bookingUrl,
   };
 }

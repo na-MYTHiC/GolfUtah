@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { NO_FILTERS, useFilters, type Filters } from "@/lib/filters";
 import { fetchDay, useDays } from "@/lib/days";
 import { countTimes, originFor, search, type TeeTime } from "@/lib/search";
@@ -17,8 +17,8 @@ import { DayStrip } from "./day-strip";
 import { FilterBar } from "./filter-bar";
 import { SettingsButton } from "./settings-button";
 import { COLUMN, Screen, Waiting } from "./frame";
-import { Freshness } from "./freshness";
-import { useStarred, useWeather } from "./hooks";
+import { Freshness, oldSince } from "./freshness";
+import { useCurrent, useStarred, useWeather } from "./hooks";
 import { CourseList, TimeList } from "./results";
 import { SlotSheet, type Picked } from "./slot-sheet";
 
@@ -37,22 +37,33 @@ export function TeeTimes() {
   const held = days.get(date);
   const file = held?.file;
 
-  // Every day is searched, not only this one: it's what the day strip
-  // counts, and how an empty day can point to the next that isn't.
-  const found = useMemo(() => {
-    const out = new Map<string, ReturnType<typeof search>>();
-    for (const [day, { file }] of days) {
-      if (file && day >= today) {
-        out.set(day, search(file.courses, day, filters, now, origin, starred));
+  const here = useMemo(
+    () => (file && date >= today ? search(file.courses, date, filters, now, origin, starred) : undefined),
+    [file, date, today, filters, now, origin, starred]
+  );
+  // Every other day is searched too: it's what the day strip counts, and
+  // how an empty day can point to the next that isn't. After this day is on
+  // screen, so a tap never waits for all ten.
+  const later = useDeferredValue(useMemo(() => ({ days, filters, now, origin, starred }), [days, filters, now, origin, starred]));
+  const elsewhere = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const [day, { file }] of later.days) {
+      if (file && day >= later.now.date) {
+        out.set(day, search(file.courses, day, later.filters, later.now, later.origin, later.starred).results.length);
       }
     }
     return out;
-  }, [days, today, filters, now, origin, starred]);
+  }, [later]);
   const counts = useMemo(
-    () => new Map([...found].map(([day, s]) => [day, s.results.length])),
-    [found]
+    () => (here ? new Map(elsewhere).set(date, here.results.length) : elsewhere),
+    [elsewhere, here, date]
   );
-  const here = found.get(date);
+
+  const latest = useCurrent(
+    picked ? days.get(picked.date)?.file?.courses.find((c) => c.slug === picked.course.slug) : undefined,
+    picked ? days.get(picked.date)?.file : undefined,
+    picked?.date ?? date
+  );
 
   const fresh = useMemo(() => {
     if (!file) return NOTHING_NEW;
@@ -168,6 +179,8 @@ export function TeeTimes() {
                   <CourseList
                     results={here.results}
                     date={date}
+                    // Only where one course is behind the rest: the header speaks for the file.
+                    epochMs={oldSince(file?.generatedAt, now.epochMs) ? 0 : now.epochMs}
                     query={query}
                     fresh={fresh}
                     onPick={pick}
@@ -188,6 +201,9 @@ export function TeeTimes() {
           picked={picked}
           players={filters.players}
           weather={weatherFor(picked.course.lat, picked.course.lon, picked.date)}
+          latest={latest.course}
+          at={latest.at}
+          now={now}
           onClose={() => setPicked(null)}
         />
       )}

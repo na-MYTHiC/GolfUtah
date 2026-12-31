@@ -188,6 +188,15 @@ function sideOf(courseName: string): string | undefined {
   return undefined;
 }
 
+/**
+ * Whether these are different courses, rather than one course and its
+ * back nine, which `side` already tells apart.
+ */
+function severalCourses(names: string[]): boolean {
+  const distinct = new Set(names.map((n) => n?.trim()).filter(Boolean));
+  return distinct.size > 1 && ![...distinct].some(sideOf);
+}
+
 async function fetchPage(
   courseIds: string[],
   date: string,
@@ -263,7 +272,9 @@ function toNormalized(
   slug: string,
   dayUrl: string,
   /** The round this response was filtered to, and so the only one on offer. */
-  holes: 9 | 18
+  holes: 9 | 18,
+  /** Whether the club sells several courses, so each has to be named. */
+  several = false
 ): NormalizedTeeTime[] {
   // starts_at is UTC ("2026-08-12T14:20:00Z") for a slot the course calls
   // 8:20am. Reading the wrong one of these two fields is exactly the bug
@@ -321,6 +332,7 @@ function toNormalized(
           : undefined,
       rateName: raw.default_price?.affiliation_type,
       side,
+      layout: (several && !side && raw.course.name?.trim()) || undefined,
       bookingUrl,
     },
   ];
@@ -421,10 +433,13 @@ export const chronogolfAdapter: TeeTimeAdapter = {
       // real against a host that starts refusing around 57 — which is why
       // build-data.ts narrows Chronogolf's day band to match. Staler and
       // right beats fresher and wrong.
+      const rows: { raw: RawTeeTime; holes: 9 | 18 }[] = [];
       for (const holes of ROUNDS) {
-        for (const raw of await roundFor(courseIds, date, holes)) {
-          results.push(...toNormalized(raw, slug, dayUrl, holes));
-        }
+        for (const raw of await roundFor(courseIds, date, holes)) rows.push({ raw, holes });
+      }
+      const several = severalCourses(rows.map((r) => r.raw.course.name));
+      for (const { raw, holes } of rows) {
+        results.push(...toNormalized(raw, slug, dayUrl, holes, several));
       }
     }
 
@@ -433,4 +448,4 @@ export const chronogolfAdapter: TeeTimeAdapter = {
 };
 
 /** Exported for the parser test — not part of the adapter's interface. */
-export const __test = { toNormalized, padTime, parseExternalId, sideOf };
+export const __test = { toNormalized, padTime, parseExternalId, sideOf, severalCourses };

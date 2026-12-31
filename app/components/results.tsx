@@ -9,6 +9,7 @@ import { formatPrice, formatTime, plural } from "@/lib/format";
 import { slotKey } from "@/lib/seen";
 import { inTheDark, sunTimes } from "@/lib/sun";
 import { describeWeather, weatherAt, weatherFor, windLevel } from "@/lib/weather";
+import { oldSince } from "./freshness";
 import { Icon } from "./icons";
 import { StarButton } from "./star-button";
 import { Places, TimeChip, priceRange } from "./time-chip";
@@ -28,6 +29,7 @@ const CourseRow = memo(function CourseRow({
   query,
   fresh,
   forecast,
+  since,
   onPick,
 }: {
   result: CourseResult;
@@ -36,6 +38,8 @@ const CourseRow = memo(function CourseRow({
   fresh: ReadonlySet<string>;
   /** The weather line, already worded, so memo can compare it. */
   forecast: { text: string; windy: boolean } | null;
+  /** When it was last read, if that was a while ago. */
+  since: string | null;
   onPick: Pick;
 }) {
   const sun = sunTimes(date, course.lat, course.lon);
@@ -60,6 +64,7 @@ const CourseRow = memo(function CourseRow({
             <span className="block truncate text-sm text-ink-2">
               {course.city}
               {distance != null && `, ${Math.round(distance)} mi`}
+              {since && <span className="font-medium text-alert">, last checked {since}</span>}
               {forecast && (
                 <span className={forecast.windy ? "font-medium text-alert" : ""}>
                   {"  "}
@@ -101,12 +106,15 @@ const CourseRow = memo(function CourseRow({
 export function CourseList({
   results,
   date,
+  epochMs,
   query,
   fresh,
   onPick,
 }: {
   results: CourseResult[];
   date: string;
+  /** Now, for spotting a course that hasn't been read in a while. */
+  epochMs: number;
   query: string;
   fresh: ReadonlySet<string>;
   onPick: Pick;
@@ -123,6 +131,7 @@ export function CourseList({
             date={date}
             query={query}
             fresh={fresh}
+            since={oldSince(course.fetchedAt, epochMs)}
             text={
               hour
                 ? `${describeWeather(hour.weatherCode).icon} ${hour.temperatureF}°` +
@@ -147,6 +156,7 @@ function CourseRowKeyed({
   date: string;
   query: string;
   fresh: ReadonlySet<string>;
+  since: string | null;
   text: string;
   windy: boolean;
   onPick: Pick;
