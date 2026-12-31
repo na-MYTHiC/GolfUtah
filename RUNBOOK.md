@@ -400,9 +400,12 @@ to never — the far bands would have gone hours without a refresh while
 the schedule looked healthy. This is the mistake worth remembering: a
 rule keyed to a clock nobody honours.
 
-Every course is asked exactly **once per day per run**; that number is
+Every course is asked at most **once per day per run**; that number is
 what a course operator would care about, and none of the tuning below
-changes it.
+raises it. Since v108 a course with nothing listed on any of the ten days
+is asked for a third of its days per run (`restingDays`), and for the rest
+in the same run if one of them has times. The log says how many are
+resting and names any that start "Listing times again".
 
 ### What was actually slow
 

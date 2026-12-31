@@ -1,6 +1,6 @@
 # Handoff
 
-Written 31 December 2026, at version v107. The code is the authority; this
+Written 31 December 2026, at version v108. The code is the authority; this
 is what the code can't tell you. Update it as the work moves on.
 
 - Live app: https://na-mythic.github.io/GolfUtah/
@@ -53,6 +53,7 @@ Recent history:
 | v105 | Says when a tapped time has gone or a course's times are old, names the course at clubs with two, "Send to your group", quicker taps |
 | v106 | Phones and computers always compare against the current launch look; icon addresses change when the icon does |
 | v107 | A map of the courses that fit, and a "Finish before dark" filter, both from looking at similar apps |
+| v108 | Pushes no longer delay the refresh, resting courses are asked less, phones download only what changed |
 
 ## How it works
 
@@ -70,6 +71,13 @@ push to main --> deploy.yml --> GitHub Pages (app) ---+--> the phone
   repository setting (Settings, Environments, `refresh-wait`). Leave it on:
   without it the loop stops, and only the hourly schedule is left. Seeing
   many "cancelled" refresh runs is normal.
+- **revive.yml** starts refresh.yml again if its loop ever stops, on a
+  push or hourly. Before v108 every push restarted the ten minutes.
+- **Courses with nothing listed on any of the ten days** are asked for a
+  third of their days each run, and in full as soon as one has times
+  (`restingDays` in `scripts/build-data.ts`).
+- **The phone** asks about the day on screen every two minutes, and fetches
+  the other nine only when that one turns out to be newer (`lib/days.ts`).
 - **deploy.yml** runs only for code. It tests, builds, deploys, and then
   checks that the live site serves the new version. It also bundles the
   latest tee times as a fallback for when the data branch can't be read.

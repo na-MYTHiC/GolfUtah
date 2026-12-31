@@ -37,10 +37,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # No `cache: npm`: it downloads 236 MB every run for an install that
+      # the next step nearly always makes unnecessary.
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: npm
 
       # node_modules itself, so an ordinary run installs nothing.
       - uses: actions/cache@v4

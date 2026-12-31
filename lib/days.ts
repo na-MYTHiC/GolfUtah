@@ -19,8 +19,17 @@ interface Held {
   at: number;
 }
 
-const REFRESH_AFTER_MS = 2 * 60 * 1000;
-const CHECK_EVERY_MS = 5 * 60 * 1000;
+/**
+ * The day on screen is asked about often. All ten days are published
+ * together, so the others are only fetched once some day turns out to be
+ * newer than they are, and checking costs one small request, not ten.
+ */
+const REFRESH_AFTER_MS = 60 * 1000;
+const CHECK_EVERY_MS = 2 * 60 * 1000;
+/** Files published together are stamped within moments of each other. */
+const SAME_BATCH_MS = 60 * 1000;
+/** Fetched anyway after this, in case the day on screen is the stuck one. */
+const OTHERS_AFTER_MS = 15 * 60 * 1000;
 
 let days: ReadonlyMap<string, Held> = new Map();
 const inFlight = new Map<string, Promise<void>>();
@@ -56,7 +65,19 @@ export function fetchDay(date: string): Promise<void> {
   return request;
 }
 
-const stale = (date: string) => Date.now() - (days.get(date)?.at ?? 0) > REFRESH_AFTER_MS;
+const sinceFetched = (date: string) => Date.now() - (days.get(date)?.at ?? 0);
+const stale = (date: string) => sinceFetched(date) > REFRESH_AFTER_MS;
+
+const published = (held: Held | undefined) =>
+  held?.file ? Date.parse(held.file.generatedAt) : 0;
+
+/** Whether a day that isn't on screen has a newer copy waiting. */
+function behind(date: string): boolean {
+  if (!stale(date)) return false;
+  if (sinceFetched(date) > OTHERS_AFTER_MS) return true;
+  const newest = Math.max(...[...days.values()].map(published));
+  return newest - published(days.get(date)) > SAME_BATCH_MS;
+}
 
 const EMPTY: ReadonlyMap<string, Held> = new Map();
 
@@ -83,7 +104,7 @@ export function useDays(date: string, today: string): ReadonlyMap<string, Held> 
       // a time, so they never compete with the day being looked at.
       for (let i = 0; i < DAYS_AHEAD && live; i++) {
         const other = addDays(today, i);
-        if (stale(other)) await fetchDay(other);
+        if (behind(other)) await fetchDay(other);
       }
     };
 

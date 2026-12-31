@@ -1,0 +1,44 @@
+name: Restart the refresh loop if it stopped
+
+# refresh.yml keeps itself going, each run starting the next. This starts
+# it again if that chain ever breaks, and otherwise leaves it alone.
+#
+# It used to be refresh.yml's own push and schedule triggers. Those always
+# replaced the run that was waiting, so its ten minutes began again: every
+# push made the next refresh late. On 31 Dec 2026 several pushes in an
+# afternoon left gaps of 19 to 23 minutes between refreshes.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '13 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: golfutah-revive
+  cancel-in-progress: false
+
+jobs:
+  revive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # A run over an hour old isn't waiting its ten minutes, it's stuck,
+      # and starting a new one replaces it. If the list can't be read this
+      # starts one anyway: a late refresh beats a loop that stays dead.
+      - name: Start the loop unless a run is already waiting
+        run: |
+          since=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ)
+          alive=$(gh api "repos/$GH_REPO/actions/workflows/refresh.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.status != \"completed\" and .created_at > \"$since\")] | length") || alive=0
+          echo "$alive refresh run(s) waiting or running"
+          if [ "$alive" = 0 ]; then
+            gh workflow run refresh.yml --ref main
+            echo "::notice title=Refresh loop restarted::Nothing was waiting, so a new one was started."
+          fi

@@ -27,7 +27,9 @@ interface Stamped {
 async function getJson<T>(url: string): Promise<T | null> {
   try {
     const resp = await fetch(url, {
-      cache: "no-store",
+      // Always asks, but a file that hasn't changed since this phone last
+      // had it comes back as a few bytes saying so, not as the whole file.
+      cache: "no-cache",
       signal: AbortSignal.timeout(REMOTE_TIMEOUT_MS),
     });
     return resp.ok ? ((await resp.json()) as T) : null;

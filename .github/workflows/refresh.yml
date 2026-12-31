@@ -28,15 +28,12 @@ name: Keep tee times fresh
 # chaining. Without a timer this would refresh back-to-back, nonstop, and
 # Chronogolf would refuse most of it.
 #
-# Starting and restarting: a push to main starts a fresh chain, and so does
-# the hourly schedule — however rarely GitHub delivers it, one delivery
-# is enough to revive a chain that died. The concurrency group keeps
-# exactly one chain alive: a new run cancels the one that's waiting.
+# Restarting: revive.yml starts this again, on a push or an hourly
+# schedule, but only when no run is waiting. Don't give this workflow
+# those triggers itself. The concurrency group keeps exactly one chain
+# alive, so a new run cancels the one that's waiting and its ten minutes
+# start over.
 on:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '13 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -71,10 +68,7 @@ jobs:
       # Refresh first. Dispatching the next run of this workflow cancels
       # this one through the concurrency group, so anything after that
       # dispatch might not happen.
-      #
-      # Skipped on a push with no timer: the push starts its own refresh.
       - name: Refresh the tee times
-        if: github.event_name != 'push' || fromJSON(steps.timer.outputs.minutes) >= 5
         run: gh workflow run data.yml --ref main
 
       - name: Schedule the next refresh

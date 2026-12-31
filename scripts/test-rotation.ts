@@ -16,7 +16,7 @@
  *   npx tsx scripts/test-rotation.ts
  */
 
-import { isUsableFallback, pickChronogolfDays, queueOrder } from "./build-data";
+import { isUsableFallback, pickChronogolfDays, queueOrder, restingDays } from "./build-data";
 
 let failures = 0;
 
@@ -199,6 +199,45 @@ console.log("\ncarry-over");
   // From before fetchedAt existed: unknown provenance, so it must have times.
   check("an unstamped copy with times is used", usable({ slots: [{}] }));
   check("an unstamped empty copy is not", !usable({ slots: [] }));
+}
+
+console.log("\nresting courses");
+{
+  const RUN = 10 * MIN;
+  const read = new Array(DAYS).fill(NOW);
+  const entry = (day: number, slots: object[] = [], extra = {}) => ({
+    slug: "a", slots, fetchedAt: new Date(read[day]).toISOString(), ...extra,
+  });
+  const sheet = (change: (day: number) => object | null = entry) =>
+    new Map(Array.from({ length: DAYS }, (_, i) => [i, { courses: [change(i)].filter(Boolean) }]));
+  const ask = (carried: object, now: number) => restingDays(carried as never, ["a"], DAYS, now).get("a");
+
+  // Six hours of runs: how long any day goes unread, and whether a course
+  // opening for any three days running would be seen by every single run.
+  let worst = 0;
+  let missed = 0;
+  let asked = 0;
+  for (let run = 1; run <= 36; run++) {
+    const now = NOW + run * RUN;
+    const days = ask(sheet(), now)!;
+    asked += days.size;
+    for (let from = 0; from + 2 < DAYS; from++) {
+      if (![from, from + 1, from + 2].some((d) => days.has(d))) missed++;
+    }
+    worst = Math.max(worst, ...read.map((at) => (now - at) / MIN));
+    // A run reads its days a few seconds apart.
+    for (const d of days) read[d] = now + d * 1000;
+  }
+  check("every day is read within three runs", worst <= 30, `worst ${worst.toFixed(0)} min`);
+  check("opening for three days is noticed by the next run", missed === 0, `${missed} missed`);
+  check("a third of the requests", asked === 120, `${asked} of 360`);
+
+  read.fill(NOW);
+  const later = NOW + RUN;
+  check("a course with times on one day isn't resting", !ask(sheet((d) => entry(d, d === 5 ? [{}] : [])), later));
+  check("nor one that failed on a day", !ask(sheet((d) => entry(d, [], d === 5 ? { error: "HTTP 500" } : {})), later));
+  check("nor one with an unread day", !ask(sheet((d) => (d === 9 ? null : entry(d))), later));
+  check("nor one last read too long ago", !ask(sheet(), NOW + 7 * 60 * MIN));
 }
 
 console.log("\nqueue order");

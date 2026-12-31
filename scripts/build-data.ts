@@ -491,6 +491,50 @@ export function pickChronogolfDays(
 }
 
 /**
+ * Which days of a resting course one run asks for. Each set touches every
+ * stretch of three days, so a course that opens for a few days or more is
+ * noticed by the next run, whichever set's turn it is.
+ */
+const REST_SETS = [[0, 3, 6, 9], [1, 4, 7], [2, 5, 8]];
+
+/**
+ * Courses with nothing listed on any day, and the days to ask them for.
+ *
+ * In winter that's most of them: on 31 Dec 2026, 38 of the 51 courses
+ * outside Chronogolf had no times on any of the ten days, and asking them
+ * all for every day was 380 of the run's 618 course-days, all to hear
+ * "nothing" again. So a resting course is asked for a third of its days
+ * each run, its longest-unread third first. If any of them has times,
+ * main() asks for the rest in the same run.
+ *
+ * Only a course that answered for every day counts. One that failed, was
+ * never read, or whose copy is too old gets the full set, and so does
+ * everything once a night, when a tenth day appears that nobody has read.
+ */
+export function restingDays(
+  carried: Map<number, { courses: StaticCourse[] }>,
+  slugs: string[],
+  days: number,
+  now: number
+): Map<string, Set<number>> {
+  const resting = new Map<string, Set<number>>();
+  for (const slug of slugs) {
+    const readTimes: number[] = [];
+    for (let day = 0; day < days; day++) {
+      const course = carried.get(day)?.courses.find((c) => c.slug === slug);
+      if (!isUsableFallback(course, now) || course.slots.length > 0 || !course.fetchedAt) break;
+      readTimes.push(Date.parse(course.fetchedAt));
+    }
+    if (readTimes.length < days) continue;
+
+    const oldest = (set: number[]) => Math.min(...set.map((d) => readTimes[d] ?? Infinity));
+    const turn = REST_SETS.reduce((a, b) => (oldest(b) < oldest(a) ? b : a));
+    resting.set(slug, new Set(turn.filter((d) => d < days)));
+  }
+  return resting;
+}
+
+/**
  * Platforms that refuse when asked for too much in one run.
  *
  * Only Chronogolf has ever done so — roughly 57 requests per window,
@@ -1007,15 +1051,47 @@ async function main() {
     RATE_LIMITED_PLATFORMS.has(platform) ? chronogolfDays : everyDay;
 
   const started = Date.now();
+  // Not Chronogolf: it's asked for all its clubs at once, so leaving some
+  // out saves nothing.
+  const resting = restingDays(
+    carried,
+    COURSES.filter((c) => !RATE_LIMITED_PLATFORMS.has(c.platform)).map((c) => c.slug),
+    dates.length,
+    started
+  );
   const jobs: Job[] = queueOrder(
     dates.flatMap((date, dayIndex) =>
       COURSES.filter(
-        (seed) => daysFor(seed.platform).has(dayIndex) || !carried.has(dayIndex)
+        (seed) =>
+          (resting.get(seed.slug) ?? daysFor(seed.platform)).has(dayIndex) || !carried.has(dayIndex)
       ).map((seed) => ({ seed, dayIndex, date }))
     ),
     carried,
     started
   );
+
+
+  console.log(
+    `Fetching ${jobs.length} course-day(s)…` +
+      (resting.size ? ` ${resting.size} course(s) with nothing listed are asked for a third of their days` : "")
+  );
+  const fetched = await fetchAll(jobs, ratings, deadline);
+
+  // A resting course that has times again is read in full now, not over
+  // the next few runs.
+  const woke = COURSES.filter((seed) =>
+    [...(resting.get(seed.slug) ?? [])].some((i) => fetched.get(`${i}:${seed.slug}`)?.slots.length)
+  );
+  if (woke.length) {
+    console.log(`Listing times again: ${woke.map((c) => c.name).join(", ")}`);
+    const rest = dates.flatMap((date, dayIndex) =>
+      woke
+        .filter((seed) => !fetched.has(`${dayIndex}:${seed.slug}`))
+        .map((seed) => ({ seed, dayIndex, date }))
+    );
+    jobs.push(...rest);
+    for (const [key, course] of await fetchAll(rest, ratings, deadline)) fetched.set(key, course);
+  }
 
   /** Any day with work queued is assembled fresh rather than reused wholesale. */
   const touched = new Set(jobs.map((j) => j.dayIndex));
@@ -1024,8 +1100,6 @@ async function main() {
   // insurance, and saying otherwise would overstate what was carried.
   reused = [...carried.keys()].filter((i) => !touched.has(i)).length;
 
-  console.log(`Fetching ${jobs.length} course-day(s)…`);
-  const fetched = await fetchAll(jobs, ratings, deadline);
   const elapsed = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`Fetched in ${elapsed}s`);
 
