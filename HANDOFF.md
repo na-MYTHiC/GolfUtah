@@ -1,11 +1,34 @@
-# GolfUtah handoff
+# Handoff
 
 Written 31 December 2026, at version v102. The code is the authority; this
-is what the code can't tell you.
+is what the code can't tell you. Update it as the work moves on.
 
 - Live app: https://na-mythic.github.io/GolfUtah/
 - Repository: `na-MYTHiC/GolfUtah` (public; Pages and Actions are free only
   because it is)
+
+## What the owner wants
+
+Utah tee times that are right, in an app that looks good and is quick to use
+on a phone.
+
+How they like the app:
+
+- Dark: near-black with crimson. The light blue and yellow version was
+  tried in v100 and turned down.
+- Room between things you tap. Nothing cramped at the top.
+- No reloading when a day or filter is tapped.
+- Pages without clutter: settings stay behind a button, not on the page.
+- Accurate times. If something is old or couldn't be checked, say so.
+
+How they like to work:
+
+- Plain language: what changed in the app and what they should see.
+- For changes they ask for, go ahead: build, test, push to `main`, confirm
+  it's live. No pull requests unless asked.
+- Say what couldn't be tested. Send a screenshot when the look changes.
+- Ask first about anything that costs money, deletes something, or changes
+  what the app is for.
 
 ## Where it stands
 
@@ -85,14 +108,6 @@ What's saved on the phone (localStorage): `golfutah:favorites`, `:rounds`,
 - **Booking happens on the course's own site, which never reports back.**
   So the app asks "Did you book it?" and My rounds is kept by hand.
 
-## What the owner has asked for
-
-- Dark: near-black with crimson. The light blue and yellow version was
-  tried in v100 and turned down.
-- Room between things you tap. Nothing cramped at the top.
-- No reloading when a day or filter is tapped.
-- Pages without clutter: settings stay behind a button, not on the page.
-
 ## Tests
 
 - `npm test`: adapters, pacing, service worker, text size, search. Offline.
@@ -100,11 +115,16 @@ What's saved on the phone (localStorage): `golfutah:favorites`, `:rounds`,
   saved day of real tee times. `node scripts/browser/run.mjs offline book`
   runs only those parts.
 
+## What to do next
+
+1. **What the owner reports from their phone**, before anything else. Ask
+   about dragging the daylight bar, "Near me", and coming back after tapping
+   Book: none has been tried on a real iPhone.
+2. **Counting users.** The owner asked; nothing was chosen (see below).
+
 ## Not done, or not known
 
-- Never tested on a real iPhone, only in Chromium at phone size. Worth
-  checking by hand: dragging the daylight bar, "Near me", and coming back
-  after tapping Book.
+- Never tested on a real iPhone, only in Chromium at phone size.
 - The weather has only been tested with made-up forecasts.
 - Google ratings and reviews appear only if a `GOOGLE_PLACES_API_KEY`
   repository secret exists. The published data had none in December 2026.

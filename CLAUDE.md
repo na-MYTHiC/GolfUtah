@@ -1,8 +1,8 @@
 # GolfUtah
 
 Utah tee times in one place: a static Next.js app on GitHub Pages, with tee
-times refreshed by GitHub Actions. Read `docs/HANDOFF.md` before changing
-how anything works, and `RUNBOOK.md` before touching courses or adapters.
+times refreshed by GitHub Actions. Read `HANDOFF.md` for where the work
+stands, what the owner wants and what to do next, and `RUNBOOK.md` before touching courses or adapters.
 
 ## Shipping
 

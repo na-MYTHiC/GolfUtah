@@ -14,7 +14,7 @@ itself.
 
 Three screens: **Tee times** (every course with a time that fits, for a
 day), **Courses** (all 69), and **My rounds**. Each course also has its own
-page. See [docs/HANDOFF.md](docs/HANDOFF.md) for how it's put together.
+page. See [HANDOFF.md](HANDOFF.md) for how it's put together.
 
 - **Filters** — date (ten days), party size, time of day, place, 9 vs 18
   holes, max price, starred. Filters live in the URL, so a search is
@@ -47,7 +47,7 @@ publishes one JSON file per day to the `data` branch, which the app reads
 directly. The page states plainly when the data was last checked.
 
 The site itself is only deployed when the code changes (`deploy.yml`).
-The two used to be one job; see docs/HANDOFF.md for why they must stay
+The two used to be one job; see HANDOFF.md for why they must stay
 apart.
 
 Weather is the exception: Open-Meteo allows cross-origin requests, so
