@@ -7,6 +7,7 @@ import { formatDateLabel, formatLongDate, formatPrice, formatTime, plural, today
 import { sunTimes } from "@/lib/sun";
 import { askAbout, roundId, roundsStore } from "@/lib/rounds";
 import { withPlayers } from "@/lib/booking";
+import { CALL_FIRST, needsCall } from "@/lib/unconfirmed";
 import { Icon } from "./icons";
 import { Sheet } from "./sheet";
 
@@ -76,6 +77,8 @@ export function SlotSheet({
           This is before sunrise.
         </p>
       )}
+
+      {needsCall(course.slug) && <p className="mt-1 font-medium text-alert">{CALL_FIRST}</p>}
 
       <ul className="mt-4 flex flex-col gap-3">
         {time.options.map((slot, i) => {
