@@ -9,6 +9,7 @@ import { originFor, search, type TeeTime } from "@/lib/search";
 import { loadCourseInfo, type CourseInfo, type StaticSlot } from "@/lib/static-data";
 import { canCheckLive, fetchLiveSlots } from "@/lib/live";
 import { getProfile } from "@/lib/course-profiles";
+import { CALL_FIRST, needsCall } from "@/lib/unconfirmed";
 import { addDays, formatHour, formatLongDate, plural } from "@/lib/format";
 import { markSeen, slotKey } from "@/lib/seen";
 import { inTheDark, sunTimes } from "@/lib/sun";
@@ -230,6 +231,9 @@ export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSee
                 unit="time"
                 onChange={set}
               />
+            )}
+            {result && needsCall(slug) && (
+              <p className="px-4 pt-3 text-sm font-medium text-alert">{CALL_FIRST}</p>
             )}
             {result && course ? (
               <Times
