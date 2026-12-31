@@ -28,6 +28,11 @@ const SORTS = [
   { value: "price", label: "Lowest price per hole" },
 ] as const;
 
+const LIGHT = [
+  { value: "any", label: "Any time" },
+  { value: "light", label: "Finish before dark" },
+] as const;
+
 const control = "flex h-11 items-center gap-1.5 rounded-lg px-3 text-[0.9375rem] font-semibold";
 
 /**
@@ -52,6 +57,7 @@ export function FilterBar({
   const extras = [
     filters.holes && `${filters.holes} holes`,
     filters.maxPrice && `Under $${filters.maxPrice}`,
+    filters.light && "Before dark",
     where && filters.starred && "Starred",
   ].filter(Boolean) as string[];
   const placed = Boolean(filters.region || filters.county || filters.radius || filters.near || filters.q);
@@ -120,7 +126,7 @@ export function FilterBar({
               {extras.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => set({ holes: null, maxPrice: null, ...(where && { starred: false }) })}
+                  onClick={() => set({ holes: null, maxPrice: null, light: false, ...(where && { starred: false }) })}
                   className="min-h-12 rounded-lg bg-chip px-5 font-semibold"
                 >
                   Clear
@@ -148,6 +154,12 @@ export function FilterBar({
               options={PRICES}
               value={(filters.maxPrice ?? 0) as 0}
               onChange={(v) => set({ maxPrice: v || null })}
+            />
+            <Choices
+              label="Daylight"
+              options={LIGHT}
+              value={filters.light ? "light" : "any"}
+              onChange={(v) => set({ light: v === "light" })}
             />
             {where && (
               <>

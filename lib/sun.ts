@@ -11,12 +11,17 @@ import { fromMinutes } from "./format";
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
 
+const offsets = new Map<string, number>();
+
 /** Minutes Utah's clock is behind UTC on this date (420 or 360 in summer). */
 export function utahOffset(date: string): number {
+  const known = offsets.get(date);
+  if (known !== undefined) return known;
   const noon = new Date(`${date}T19:00:00Z`);
   const hour = Number(
     noon.toLocaleTimeString("en-GB", { timeZone: "America/Denver", hour: "2-digit" }).slice(0, 2)
   );
+  offsets.set(date, (19 - hour) * 60);
   return (19 - hour) * 60;
 }
 

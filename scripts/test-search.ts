@@ -54,6 +54,11 @@ check("tomorrow keeps the morning", times(run([a], "date=2026-12-22", "2026-12-2
 check("a group needs room", times(run([a], "players=3")), ["10:01"]);
 check("the window includes both ends", times(run([a], "from=10:01&to=14:00")), ["10:01", "14:00"]);
 check("a price limit drops unpriced times", times(run([course("b", [slot("12:00", { price: null }), slot("13:00")])], "maxPrice=60")), ["13:00"]);
+const late = course("late", [slot("07:00"), slot("12:40"), slot("13:20"), slot("14:40", { holes: 9 }), slot("13:20", { holes: 9 }), slot("16:00", { holes: 9 })]);
+const lit = run([late], "light=1", "2026-12-22");
+check("before dark: not before sunrise, and only rounds that finish", lit.results[0].times.map((t) => [t.time, t.options.map((o) => o.holes)]), [["12:40", [18]], ["13:20", [9]], ["14:40", [9]]]);
+check("only dark times left means filtered, not quiet", run([course("n", [slot("18:00")])], "light=1").filteredOut.length, 1);
+check("the map survives a shared link", toQuery(f("light=1&view=map"), TODAY), "?light=1&view=map");
 check("all gone means quiet, not filtered", run([course("c", [slot("08:00")])]).quiet.length, 1);
 check("a failed read is unreachable, not quiet", run([course("d", [], { error: "x" })]).unreachable.length, 1);
 check("a time that doesn't fit is filtered", run([a], "holes=9").filteredOut.length, 1);

@@ -11,6 +11,7 @@ import { isPast, type UtahNow } from "./now";
 import { findCity } from "./utah-places";
 import { inTheDark, sunTimes } from "./sun";
 import { regionOf } from "./regions";
+import { daylight } from "./weather";
 import type { Coords } from "./location";
 
 /**
@@ -93,6 +94,11 @@ function slotFits(slot: StaticSlot, f: Filters): boolean {
   return true;
 }
 
+/** Starts after sunrise, and by the slot sheet's own rule ends in usable light. */
+function inLight(slot: StaticSlot, sun: { sunrise: string; sunset: string }): boolean {
+  return !inTheDark(slot.time, sun) && !daylight(sun.sunset, slot.time, slot.holes)?.short;
+}
+
 export function inWindow(time: string, f: Pick<Filters, "from" | "to">): boolean {
   return (!f.from || time >= f.from) && (!f.to || time <= f.to);
 }
@@ -158,7 +164,8 @@ export function search(
       (course.error ? out.unreachable : out.quiet).push(course);
       continue;
     }
-    const day = groupTimes(left.filter((s) => slotFits(s, f)));
+    const sun = f.light ? sunTimes(date, course.lat, course.lon) : null;
+    const day = groupTimes(left.filter((s) => slotFits(s, f) && (!sun || inLight(s, sun))));
     if (day.length > 0) out.allDay.push({ course, distance, times: day });
     const times = day.filter((t) => inWindow(t.time, f));
     if (times.length > 0) out.results.push({ course, distance, times });

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { NO_FILTERS, useFilters, type Filters } from "@/lib/filters";
 import { fetchDay, useDays } from "@/lib/days";
-import { countTimes, originFor, search, type TeeTime } from "@/lib/search";
+import { countTimes, originFor, search, type CourseResult, type TeeTime } from "@/lib/search";
 import type { StaticCourse } from "@/lib/static-data";
 import { formatLongDate, plural } from "@/lib/format";
 import { markSeen, slotKey } from "@/lib/seen";
@@ -12,6 +12,7 @@ import { useLocation } from "@/lib/location";
 import { weatherFor } from "@/lib/weather";
 import { noteSearch } from "@/lib/trail";
 import { AppName } from "./app-name";
+import { CourseMap } from "./course-map";
 import { DayRibbon } from "./day-ribbon";
 import { DayStrip } from "./day-strip";
 import { FilterBar } from "./filter-bar";
@@ -21,6 +22,12 @@ import { Freshness, oldSince } from "./freshness";
 import { useCurrent, useStarred, useWeather } from "./hooks";
 import { CourseList, TimeList } from "./results";
 import { SlotSheet, type Picked } from "./slot-sheet";
+
+const VIEWS = [
+  { view: "course", label: "By course" },
+  { view: "time", label: "By time" },
+  { view: "map", label: "Map" },
+] as const;
 
 const NOTHING_NEW: ReadonlySet<string> = new Set();
 
@@ -86,6 +93,18 @@ export function TeeTimes() {
     set({ date: next });
     if (window.scrollY > 200) window.scrollTo({ top: 0 });
   };
+
+  const list = (results: CourseResult[]) => (
+    <CourseList
+      results={results}
+      date={date}
+      // Only where one course is behind the rest: the header speaks for the file.
+      epochMs={oldSince(file?.generatedAt, now.epochMs) ? 0 : now.epochMs}
+      query={query}
+      fresh={fresh}
+      onPick={pick}
+    />
+  );
 
   const matching = here
     ? here.results.length
@@ -155,36 +174,35 @@ export function TeeTimes() {
                     <strong className="text-ink">{plural(here.results.length, "course")}</strong>,{" "}
                     {plural(countTimes(here.results), "time")}
                   </h2>
-                  <div role="group" aria-label="Group by" className="-mr-3 flex text-sm font-semibold">
-                    {(["course", "time"] as const).map((view) => (
+                  <div role="group" aria-label="Show as" className="-mr-3 flex text-sm font-semibold">
+                    {VIEWS.map(({ view, label }) => (
                       <button
                         key={view}
                         type="button"
                         aria-pressed={filters.view === view}
                         onClick={() => set({ view })}
-                        className={`h-11 whitespace-nowrap px-3 ${
+                        className={`h-11 whitespace-nowrap px-2.5 ${
                           filters.view === view
                             ? "text-ink underline decoration-accent decoration-[0.2rem] underline-offset-[0.375rem]"
                             : "text-ink-2"
                         }`}
                       >
-                        By {view}
+                        {label}
                       </button>
                     ))}
                   </div>
                 </div>
-                {filters.view === "time" ? (
+                {filters.view === "map" ? (
+                  <CourseMap
+                    key={`${filters.near} ${filters.radius} ${filters.region} ${filters.county} ${filters.q} ${filters.starred}`}
+                    results={here.results}
+                    me={location.coords}
+                    list={list}
+                  />
+                ) : filters.view === "time" ? (
                   <TimeList key={date + query} date={date} results={here.results} fresh={fresh} onPick={pick} />
                 ) : (
-                  <CourseList
-                    results={here.results}
-                    date={date}
-                    // Only where one course is behind the rest: the header speaks for the file.
-                    epochMs={oldSince(file?.generatedAt, now.epochMs) ? 0 : now.epochMs}
-                    query={query}
-                    fresh={fresh}
-                    onPick={pick}
-                  />
+                  list(here.results)
                 )}
               </>
             ) : (
@@ -305,7 +323,7 @@ function Rest({
           search.
           <button
             type="button"
-            onClick={() => set({ players: 1, holes: null, from: null, to: null, maxPrice: null })}
+            onClick={() => set({ players: 1, holes: null, from: null, to: null, maxPrice: null, light: false })}
             className="min-h-11 font-semibold text-link"
           >
             Show {filteredOut.length === 1 ? "it" : "them"}

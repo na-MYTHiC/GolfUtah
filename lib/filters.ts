@@ -27,6 +27,8 @@ export interface Filters {
   to: string | null;
   /** Dollars. */
   maxPrice: number | null;
+  /** Only rounds that start after sunrise and finish before dark. */
+  light: boolean;
   /** A city to measure from. Empty means the phone's location, if known. */
   near: string;
   radius: number | null;
@@ -35,7 +37,7 @@ export interface Filters {
   q: string;
   starred: boolean;
   sort: "nearest" | "price";
-  view: "course" | "time";
+  view: "course" | "time" | "map";
 }
 
 /** Everything but the day and how it's displayed. */
@@ -45,6 +47,7 @@ export const NO_FILTERS: Partial<Filters> = {
   from: null,
   to: null,
   maxPrice: null,
+  light: false,
   near: "",
   radius: null,
   region: "",
@@ -75,6 +78,7 @@ export function parseFilters(params: URLSearchParams, today: string): Filters {
     return TIME.test(raw) ? raw : fallback;
   };
   const date = params.get("date") ?? "";
+  const view = params.get("view");
   const holes = Number(params.get("holes"));
   // Older links repeat the chosen place as search text, which would then
   // hide every course nearby that isn't named after it.
@@ -92,6 +96,7 @@ export function parseFilters(params: URLSearchParams, today: string): Filters {
     from: time("from", old[0]),
     to: time("to", old[1]),
     maxPrice: positive(params.get("maxPrice")),
+    light: params.get("light") === "1",
     near,
     radius: positive(params.get("radius")),
     region: params.get("region") ?? "",
@@ -99,7 +104,7 @@ export function parseFilters(params: URLSearchParams, today: string): Filters {
     q: repeats ? "" : q,
     starred: params.get("starred") === "1",
     sort: params.get("sort") === "price" ? "price" : "nearest",
-    view: params.get("view") === "time" ? "time" : "course",
+    view: view === "time" || view === "map" ? view : "course",
   };
 }
 
@@ -112,6 +117,7 @@ export function toQuery(f: Filters, today: string): string {
   if (f.from) p.set("from", f.from);
   if (f.to) p.set("to", f.to);
   if (f.maxPrice) p.set("maxPrice", String(f.maxPrice));
+  if (f.light) p.set("light", "1");
   if (f.near) p.set("near", f.near);
   if (f.radius) p.set("radius", String(f.radius));
   if (f.region) p.set("region", f.region);

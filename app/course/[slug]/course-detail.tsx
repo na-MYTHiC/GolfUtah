@@ -111,7 +111,7 @@ export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSee
   const allRead = Array.from({ length: DAYS_AHEAD }, (_, i) =>
     days.get(addDays(today, i))?.file?.courses.find((c) => c.slug === slug)
   ).every((c) => c && !c.error);
-  const allEmpty = allRead && !next && filters.players === 1 && !filters.holes && !filters.maxPrice && !filters.from && !filters.to;
+  const allEmpty = allRead && !next && filters.players === 1 && !filters.holes && !filters.maxPrice && !filters.light && !filters.from && !filters.to;
   const back = (
     <Link
       href={`/${query}`}
@@ -230,7 +230,7 @@ export function CourseDetail({ slug, name, city, county, bookingUrl }: CourseSee
                     <button
                       type="button"
                       onClick={() =>
-                        set({ players: 1, holes: null, from: null, to: null, maxPrice: null })
+                        set({ players: 1, holes: null, from: null, to: null, maxPrice: null, light: false })
                       }
                       className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent"
                     >

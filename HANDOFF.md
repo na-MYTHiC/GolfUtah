@@ -1,6 +1,6 @@
 # Handoff
 
-Written 31 December 2026, at version v106. The code is the authority; this
+Written 31 December 2026, at version v107. The code is the authority; this
 is what the code can't tell you. Update it as the work moves on.
 
 - Live app: https://na-mythic.github.io/GolfUtah/
@@ -52,6 +52,7 @@ Recent history:
 | v104 | Version number back beside the name, where the owner checks for updates |
 | v105 | Says when a tapped time has gone or a course's times are old, names the course at clubs with two, "Send to your group", quicker taps |
 | v106 | Phones and computers always compare against the current launch look; icon addresses change when the icon does |
+| v107 | A map of the courses that fit, and a "Finish before dark" filter, both from looking at similar apps |
 
 ## How it works
 
@@ -86,6 +87,7 @@ Postgres code is left from an earlier idea.
 | `app/components/tee-times.tsx` | First screen |
 | `app/course/[slug]/course-detail.tsx` | One course |
 | `app/courses/`, `app/rounds/` | The other two tabs |
+| `app/components/course-map.tsx`, `lib/utah-map.ts` | The Map view. Utah is drawn from data in the app: no map service, works offline |
 | `app/components/day-ribbon.tsx` | Daylight bar, which is also the time filter |
 | `app/components/slot-sheet.tsx` | Tapped time: price, cart, daylight, Book |
 | `app/globals.css` | Every colour, as named tokens at the top |
@@ -161,7 +163,9 @@ What's saved on the phone (localStorage): `golfutah:favorites`, `:rounds`,
 - Counting users: GitHub can't. A privacy-friendly counter such as
   GoatCounter was suggested; no decision was made.
 - Alerts while the app is closed ("tell me when Saturday opens up") would
-  need a server.
+  need a server. It's what similar apps are praised for most (Teezy, Fairway
+  Finder and Quick Tee Times all sell it), so it's the biggest thing missing.
+- The map has only been pinched and dragged in Chromium, not on a phone.
 - ForeUp and Chronogolf generally restrict automated access in their terms.
   Worth settling before promoting the app widely.
 - An unrelated App Store app is already called "Golf Utah".
