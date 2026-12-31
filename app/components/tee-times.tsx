@@ -11,6 +11,7 @@ import { markSeen, slotKey } from "@/lib/seen";
 import { useLocation } from "@/lib/location";
 import { weatherFor } from "@/lib/weather";
 import { noteSearch } from "@/lib/trail";
+import { AppName } from "./app-name";
 import { DayRibbon } from "./day-ribbon";
 import { DayStrip } from "./day-strip";
 import { FilterBar } from "./filter-bar";
@@ -84,10 +85,11 @@ export function TeeTimes() {
   return (
     <Screen
       title={
-        <div className="flex h-12 items-center justify-between gap-3 px-4">
-          <h1 className="wide text-xl font-extrabold">Golf<span className="text-link">Utah</span></h1>
-          <div className="flex items-center gap-1">
-            <p className="text-sm text-ink-2">
+        // Large text on a small phone: when the times were read gets its own line.
+        <div className="@container">
+          <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-1 px-4">
+            <AppName />
+            <p className="min-w-0 flex-1 pl-2 text-right text-sm leading-tight text-ink-2 @max-[18rem]:order-last @max-[18rem]:basis-full @max-[18rem]:pb-2 @max-[18rem]:pl-0 @max-[18rem]:text-left">
               <Freshness at={file?.generatedAt} now={now} />
             </p>
             <SettingsButton />

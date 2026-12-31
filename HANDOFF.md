@@ -1,6 +1,6 @@
 # Handoff
 
-Written 31 December 2026, at version v103. The code is the authority; this
+Written 31 December 2026, at version v104. The code is the authority; this
 is what the code can't tell you. Update it as the work moves on.
 
 - Live app: https://na-mythic.github.io/GolfUtah/
@@ -20,6 +20,8 @@ How they like the app:
 - Room between things you tap. Nothing cramped at the top.
 - No reloading when a day or filter is tapped.
 - Pages without clutter: settings stay behind a button, not on the page.
+- The version number beside the GolfUtah name. It's how they check that an
+  update arrived, so keep it there.
 - Accurate times. If something is old or couldn't be checked, say so.
 
 How they like to work:
@@ -47,6 +49,7 @@ Recent history:
 | v101 | Back to near-black and crimson |
 | v102 | Text size moved from the page footer to an "Aa" button |
 | v103 | One theme from launch to pop-ups, faster opening, "call first" note for Cove View |
+| v104 | Version number back beside the name, where the owner checks for updates |
 
 ## How it works
 
@@ -103,8 +106,13 @@ What's saved on the phone (localStorage): `golfutah:favorites`, `:rounds`,
   why data and site are separate, and why the deploy checks the live site.
 - **Installed apps are resumed, not reloaded.** Anything that should be
   fresh has to refresh on `visibilitychange`, not only on load.
-- **An iPhone keeps the launch look it saw when the app was added.** Icon
-  and launch screen changes may not reach apps already on a home screen.
+- **Phones keep the launch look they saw when the app was added.** The
+  screen with the logo is drawn by the phone, not by the app, so shipping a
+  version doesn't change it. Android builds it from the manifest's
+  `background_color` and rebuilds when Chrome gets to it (app closed,
+  charging, on Wi-Fi). Anyone who added or refreshed the app during v100
+  got navy. To hurry it: `chrome://webapks`, GolfUtah, Update. An iPhone
+  may keep the old one for good.
   Don't tell people to delete and re-add it without a warning: their
   starred courses and rounds are stored in the app and go with it.
 - **Weak signal is worse than none.** Requests hang instead of failing, so

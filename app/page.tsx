@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AppName } from "./components/app-name";
 import { PinnedWaiting, Screen, Waiting } from "./components/frame";
 import { TeeTimes } from "./components/tee-times";
 
@@ -8,7 +9,7 @@ function Opening() {
     <Screen
       title={
         <div className="flex h-12 items-center px-4">
-          <h1 className="wide text-xl font-extrabold">Golf<span className="text-link">Utah</span></h1>
+          <AppName />
         </div>
       }
       pinned={<PinnedWaiting />}
