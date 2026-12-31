@@ -1,6 +1,6 @@
 # Handoff
 
-Written 31 December 2026, at version v105. The code is the authority; this
+Written 31 December 2026, at version v106. The code is the authority; this
 is what the code can't tell you. Update it as the work moves on.
 
 - Live app: https://na-mythic.github.io/GolfUtah/
@@ -51,6 +51,7 @@ Recent history:
 | v103 | One theme from launch to pop-ups, faster opening, "call first" note for Cove View |
 | v104 | Version number back beside the name, where the owner checks for updates |
 | v105 | Says when a tapped time has gone or a course's times are old, names the course at clubs with two, "Send to your group", quicker taps |
+| v106 | Phones and computers always compare against the current launch look; icon addresses change when the icon does |
 
 ## How it works
 
@@ -110,13 +111,19 @@ What's saved on the phone (localStorage): `golfutah:favorites`, `:rounds`,
   fresh has to refresh on `visibilitychange`, not only on load.
 - **Phones keep the launch look they saw when the app was added.** The
   screen with the logo is drawn by the phone, not by the app, so shipping a
-  version doesn't change it. Android builds it from the manifest's
-  `background_color` and rebuilds when Chrome gets to it (app closed,
-  charging, on Wi-Fi). Anyone who added or refreshed the app during v100
-  got navy. To hurry it: `chrome://webapks`, GolfUtah, Update. An iPhone
-  may keep the old one for good.
+  version doesn't change it at once. Android builds it from the manifest's
+  `background_color`. Chrome compares at most once a day, when the app is
+  opened, then swaps the look only while the app is closed, charging and on
+  Wi-Fi. If a swap fails it can wait 30 days. No website can hurry it. v100's
+  navy was live for under two hours on 22 December and still reached the
+  owner's phone; the fix has been live since. To hurry it by hand:
+  `chrome://webapks`, GolfUtah, Update. An iPhone may keep the old one for good.
   Don't tell people to delete and re-add it without a warning: their
   starred courses and rounds are stored in the app and go with it.
+- **Keep icon changes small, and give a changed icon a new `?v=`** in
+  `public/manifest.json`. Android asks permission first when the picture
+  differs by 11% or more (v103's differs by 2.5%), and that holds up colour
+  changes too. Chrome on computers may not notice new bytes at an old address.
 - **A file stamped now can hold a course read hours ago.** One that can't
   be reached keeps its last answer for up to six hours. Go by the course's
   own `fetchedAt` (`readAt`), not the file's `generatedAt`.

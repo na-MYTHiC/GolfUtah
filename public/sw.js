@@ -195,8 +195,12 @@ function offlinePage() {
 //
 // A Request cannot be reconstructed with mode 'navigate', hence going by
 // url rather than `new Request(request, ...)`.
+//
+// The manifest gets the same treatment. Phones look at it once a day at
+// most to see whether the installed app's look changed, so a ten-minute-old
+// copy at the wrong moment costs a whole day.
 function freshen(request) {
-  if (request.mode !== 'navigate') return request;
+  if (request.mode !== 'navigate' && !request.url.endsWith('/manifest.json')) return request;
   return new Request(request.url, {
     cache: 'reload',
     credentials: 'same-origin',
